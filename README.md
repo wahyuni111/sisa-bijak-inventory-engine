@@ -19,7 +19,9 @@ e:\SISA BIJAK\
 │   ├── evaluation/
 │   │   └── generate_eval_notebook.py      # Pembangkit & eksekutor Jupyter Notebook (.ipynb)
 │   ├── notebooks/
-│   │   └── evaluasi_model_sisa_bijak.ipynb # Notebook evaluasi metrik lengkap (cell outputs tersimpan)
+│   │   ├── 01_eksplorasi_data_dummy.ipynb               # Eksplorasi data dummy & feature engineering
+│   │   ├── 02_pilar1_demand_forecasting_xgboost.ipynb   # Evaluasi model regresi (XGBoost vs Ridge)
+│   │   └── 03_pilar2_risk_classification_random_forest.ipynb # Evaluasi klasifikasi (RF vs LogReg)
 │   ├── artifacts/                         # Model terlatih (.joblib), CSV histori, & evaluation_metrics.json
 │   └── pipeline.py                        # Orchestrator training & evaluasi
 │
@@ -66,10 +68,12 @@ e:\SISA BIJAK\
 
 ## 3. Evaluasi Metrik via Jupyter Notebook (`.ipynb`)
 
-Buka file notebook berikut untuk melihat evaluasi metrik, tabel perbandingan benchmark, Confusion Matrix, dan grafik per cell:
-- `ml_engine/notebooks/evaluasi_model_sisa_bijak.ipynb`
+Notebook dipisah menjadi **3 file terfokus** agar mudah dipelajari dan diperiksa per cell:
+1. `ml_engine/notebooks/01_eksplorasi_data_dummy.ipynb` — Pembangkitan data 365 hari & feature engineering
+2. `ml_engine/notebooks/02_pilar1_demand_forecasting_xgboost.ipynb` — Regresi XGBoost + Quantile P90 vs Ridge Regression
+3. `ml_engine/notebooks/03_pilar2_risk_classification_random_forest.ipynb` — Klasifikasi Random Forest vs Logistic Regression + Confusion Matrix
 
-Untuk men-generate dan menjalankan ulang seluruh sel notebook:
+Untuk men-generate dan menjalankan ulang seluruh sel di ketiga notebook:
 ```powershell
 python -m ml_engine.evaluation.generate_eval_notebook
 ```

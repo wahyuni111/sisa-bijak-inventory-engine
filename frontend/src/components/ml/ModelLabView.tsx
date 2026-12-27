@@ -49,17 +49,16 @@ export const ModelLabView: React.FC<ModelLabViewProps> = ({ metrics }) => {
             </p>
           </div>
 
-          <div className="bg-espresso-800 border border-gold-400/30 rounded-2xl p-3.5 text-xs max-w-sm">
+          <div className="bg-espresso-800 border border-gold-400/30 rounded-2xl p-3.5 text-xs max-w-md">
             <p className="font-bold text-gold-300 flex items-center gap-1.5">
               <BookOpen className="w-4 h-4" />
-              Jupyter Notebook Evaluasi (.ipynb)
+              Jupyter Notebooks Terpisah (.ipynb)
             </p>
-            <p className="text-stone-300 mt-1">
-              Seluruh metrik & visualisasi lengkap per cell juga tersedia di{' '}
-              <code className="text-gold-200 font-mono">
-                ml_engine/notebooks/evaluasi_model_sisa_bijak.ipynb
-              </code>
-            </p>
+            <ul className="text-stone-300 mt-1.5 space-y-0.5 font-mono text-[11px]">
+              <li>• ml_engine/notebooks/01_eksplorasi_data_dummy.ipynb</li>
+              <li>• ml_engine/notebooks/02_pilar1_demand_forecasting_xgboost.ipynb</li>
+              <li>• ml_engine/notebooks/03_pilar2_risk_classification_random_forest.ipynb</li>
+            </ul>
           </div>
         </div>
       </div>
