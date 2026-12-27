@@ -1,8 +1,8 @@
 import React from 'react';
 import {
   BarChart3,
+  Boxes,
   ClipboardCheck,
-  Database,
   FlaskConical,
   MapPin,
   SlidersHorizontal,
@@ -18,7 +18,6 @@ interface HeaderProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   onOpenBOMModal: () => void;
-  databaseBackend: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -26,15 +25,12 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onSelectTab,
   onOpenBOMModal,
-  databaseBackend,
 }) => {
-  const isMySQL = databaseBackend.toLowerCase().includes('mysql');
-
   const navItems: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     { id: 'dashboard', label: 'Command Center', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'audit', label: 'Audit Opname', icon: <ClipboardCheck className="w-4 h-4" /> },
     { id: 'ml_lab', label: 'Model Lab & Metrik', icon: <FlaskConical className="w-4 h-4" /> },
-    { id: 'sandbox', label: 'Sandbox & XAMPP DB', icon: <Database className="w-4 h-4" /> },
+    { id: 'sandbox', label: 'Data Sandbox', icon: <Boxes className="w-4 h-4" /> },
   ];
 
   return (
@@ -104,19 +100,6 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-gold-400" />
               <span className="hidden sm:inline">Resep BOM</span>
-            </button>
-
-            <button
-              onClick={() => onSelectTab('sandbox')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
-                isMySQL
-                  ? 'bg-gold-400/20 text-gold-300 border-gold-400/50'
-                  : 'bg-espresso-800 text-stone-300 border-stone-700 hover:border-terracotta-400/50'
-              }`}
-              title="Status koneksi database aktif"
-            >
-              <Database className="w-3.5 h-3.5 text-gold-400" />
-              <span className="hidden xl:inline">{databaseBackend}</span>
             </button>
           </div>
         </div>

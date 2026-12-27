@@ -3,7 +3,6 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 import { SisaBijakApiClient } from './api/sisaBijakApi';
 import {
   DashboardResponse,
-  HealthResponse,
   MLEvaluationResponse,
   OpnameAuditDTO,
   SandboxProfileDTO,
@@ -23,7 +22,6 @@ import { BOMConfigModal } from './components/modal/BOMConfigModal';
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
   const [mlMetrics, setMlMetrics] = useState<MLEvaluationResponse | null>(null);
   const [profiles, setProfiles] = useState<SandboxProfileDTO[]>([]);
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'BELI' | 'STOP_RESTOCK'>('ALL');
@@ -34,13 +32,11 @@ export const App: React.FC = () => {
   const loadAll = useCallback(async () => {
     try {
       setErrorMsg(null);
-      const [h, dash, metrics, profs] = await Promise.all([
-        SisaBijakApiClient.getHealth(),
+      const [dash, metrics, profs] = await Promise.all([
         SisaBijakApiClient.getDashboard(),
         SisaBijakApiClient.getMLMetrics(),
         SisaBijakApiClient.getSandboxProfiles(),
       ]);
-      setHealth(h);
       setDashboard(dash);
       setMlMetrics(metrics);
       setProfiles(profs.profiles);
@@ -86,8 +82,6 @@ export const App: React.FC = () => {
     const res = await SisaBijakApiClient.switchSandboxProfile(profileId, days);
     setDashboard(res.dashboard);
     setMlMetrics(res.metrics);
-    const h = await SisaBijakApiClient.getHealth();
-    setHealth(h);
   };
 
   const handleUploadCSV = async (file: File): Promise<number> => {
@@ -137,7 +131,6 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenBOMModal={() => setIsBOMModalOpen(true)}
-        databaseBackend={health?.database_backend || 'sqlite'}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -180,7 +173,6 @@ export const App: React.FC = () => {
 
         {activeTab === 'sandbox' && (
           <SandboxAndDatabaseView
-            health={health}
             profiles={profiles}
             activeProfileId={dashboard.store.profile_id}
             onSwitchProfile={handleSwitchProfile}

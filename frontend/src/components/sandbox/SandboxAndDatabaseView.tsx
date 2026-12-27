@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Database, FileSpreadsheet, Play, Server, Upload } from 'lucide-react';
-import { HealthResponse, SandboxProfileDTO } from '../../types/api';
+import { CheckCircle2, FileSpreadsheet, Play, Upload } from 'lucide-react';
+import { SandboxProfileDTO } from '../../types/api';
 
 interface SandboxAndDatabaseViewProps {
-  health: HealthResponse | null;
   profiles: SandboxProfileDTO[];
   activeProfileId: string;
   onSwitchProfile: (profileId: string, days: number) => Promise<void>;
@@ -11,7 +10,6 @@ interface SandboxAndDatabaseViewProps {
 }
 
 export const SandboxAndDatabaseView: React.FC<SandboxAndDatabaseViewProps> = ({
-  health,
   profiles,
   activeProfileId,
   onSwitchProfile,
@@ -45,74 +43,8 @@ export const SandboxAndDatabaseView: React.FC<SandboxAndDatabaseViewProps> = ({
     }
   };
 
-  const isMySQL = health?.database_backend.toLowerCase().includes('mysql');
-
   return (
     <div className="space-y-6">
-      {/* XAMPP MySQL Status Card */}
-      <div className="bg-white rounded-3xl border border-parchment-200 p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-parchment-100">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-espresso-900 text-gold-400 flex items-center justify-center">
-              <Database className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-extrabold text-espresso-900">
-                Koneksi Database Backend (XAMPP MySQL / SQLite Fallback)
-              </h3>
-              <p className="text-xs text-stone-500">{health?.database_note}</p>
-            </div>
-          </div>
-
-          <span
-            className={`px-3 py-1.5 rounded-full text-xs font-extrabold border self-start ${
-              isMySQL
-                ? 'bg-gold-200 text-espresso-950 border-gold-400'
-                : 'bg-parchment-100 text-stone-800 border-parchment-200'
-            }`}
-          >
-            Aktif: {health?.database_backend || 'Checking...'}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="p-4 rounded-2xl bg-parchment-50 border border-parchment-200 space-y-2">
-            <p className="font-bold text-espresso-900 flex items-center gap-1.5">
-              <Server className="w-4 h-4 text-terracotta-600" />
-              Cara Menghubungkan ke XAMPP MySQL (phpMyAdmin):
-            </p>
-            <ol className="list-decimal list-inside space-y-1 text-stone-700 leading-relaxed">
-              <li>Buka XAMPP Control Panel dan nyalakan modul <strong>Apache</strong> &amp; <strong>MySQL</strong>.</li>
-              <li>
-                Import file <code className="bg-parchment-200 px-1 rounded">database/xampp_mysql.sql</code> di phpMyAdmin (atau biarkan backend membuat database <code className="font-mono">sisa_bijak</code> otomatis saat startup).
-              </li>
-              <li>
-                Salin <code className="bg-parchment-200 px-1 rounded">backend/.env.example</code> menjadi <code className="bg-parchment-200 px-1 rounded">backend/.env</code> dan atur <code className="font-mono">DB_BACKEND=mysql</code>.
-              </li>
-              <li>Saat profil di-generate di bawah, semua data stok, menu, BOM, dan 365 hari dummy sales langsung tersimpan ke MySQL XAMPP.</li>
-            </ol>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-parchment-50 border border-parchment-200 space-y-2">
-            <p className="font-bold text-espresso-900 flex items-center gap-1.5">
-              <FileSpreadsheet className="w-4 h-4 text-blue-700" />
-              Upload Dataset CSV Sendiri (Retrain ML Langsung):
-            </p>
-            <p className="text-stone-600">
-              Belum ada mitra? Anda juga bisa mengunggah dataset transaksi publik (format kolom wajib: <code className="font-mono">date, menu_id, portions_sold</code>).
-            </p>
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-white font-bold cursor-pointer mt-2">
-              <Upload className="w-4 h-4 text-gold-400" />
-              <span>Pilih File .CSV &amp; Latih Ulang Model</span>
-              <input type="file" accept=".csv" onChange={handleFileChange} className="hidden" />
-            </label>
-            {uploadStatus && (
-              <p className="text-xs font-semibold text-terracotta-700 mt-2">{uploadStatus}</p>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Synthetic Profile Switcher (Tanpa Mitra) */}
       <div className="bg-white rounded-3xl border border-parchment-200 p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -181,6 +113,33 @@ export const SandboxAndDatabaseView: React.FC<SandboxAndDatabaseViewProps> = ({
             );
           })}
         </div>
+      </div>
+
+      {/* Custom CSV Ingestion Card */}
+      <div className="bg-white rounded-3xl border border-parchment-200 p-6 shadow-sm space-y-3 text-xs">
+        <div className="flex items-center gap-2">
+          <FileSpreadsheet className="w-5 h-5 text-blue-700" />
+          <h3 className="text-base font-extrabold text-espresso-900">
+            Upload Dataset CSV Sendiri (Retrain Model ML)
+          </h3>
+        </div>
+        <p className="text-stone-600 max-w-2xl">
+          Unggah dataset transaksi penjualan milik sendiri atau dataset publik (format kolom wajib:{' '}
+          <code className="font-mono bg-parchment-100 px-1.5 py-0.5 rounded">
+            date, menu_id, portions_sold
+          </code>
+          ) untuk melatih ulang model prediksi secara otomatis.
+        </p>
+        <div>
+          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-white font-bold cursor-pointer">
+            <Upload className="w-4 h-4 text-gold-400" />
+            <span>Pilih File .CSV &amp; Latih Ulang Model</span>
+            <input type="file" accept=".csv" onChange={handleFileChange} className="hidden" />
+          </label>
+        </div>
+        {uploadStatus && (
+          <p className="text-xs font-semibold text-terracotta-700">{uploadStatus}</p>
+        )}
       </div>
     </div>
   );
