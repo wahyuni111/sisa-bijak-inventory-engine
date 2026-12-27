@@ -43,12 +43,13 @@ export class SisaBijakApiClient {
 
   public static submitStockOpname(
     stocks: Record<string, number>,
-    recordedBy: string
+    recordedBy: string,
+    entryModes?: Record<string, string>
   ): Promise<{ submitted_audits: OpnameAuditDTO[]; dashboard: DashboardResponse }> {
     return requestJson('/api/opname/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stocks, recorded_by: recordedBy }),
+      body: JSON.stringify({ stocks, recorded_by: recordedBy, entry_modes: entryModes }),
     });
   }
 

@@ -281,6 +281,24 @@ export const ProcurementTable: React.FC<ProcurementTableProps> = ({
                 <p className="text-stone-600 mt-1.5">{selectedPlan.reason}</p>
               </div>
 
+              {selectedPlan.salvage_plan && (
+                <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-1.5">
+                  <p className="font-bold text-rose-900">
+                    Simulasi Penyelamatan Overstock (Data Science):
+                  </p>
+                  <p className="text-stone-700">
+                    Surplus: <strong>{selectedPlan.salvage_plan.excess_qty} {selectedPlan.unit}</strong>{' '}
+                    · Target Menu: <strong>{selectedPlan.salvage_plan.target_menu_name}</strong>
+                  </p>
+                  <p className="text-stone-700">
+                    Kuota: <strong>+{selectedPlan.salvage_plan.extra_portions_needed} porsi</strong>{' '}
+                    dalam {selectedPlan.salvage_plan.clearance_window_days} hari · Diskon Aman HPP:{' '}
+                    <strong>{selectedPlan.salvage_plan.recommended_discount_pct}%</strong> (
+                    {formatRupiah(selectedPlan.salvage_plan.promo_price)})
+                  </p>
+                </div>
+              )}
+
               <div className="p-3 rounded-xl bg-parchment-50 border border-parchment-200">
                 <p className="font-bold text-espresso-900 mb-2">
                   Probabilitas Kelas Risiko (Random Forest Classifier):

@@ -1,54 +1,93 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
+  Calculator,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   Minus,
   Plus,
   Save,
   ShieldAlert,
 } from 'lucide-react';
-import { IngredientDTO, OpnameAuditDTO } from '../../types/api';
+import { OpnameAuditDTO, OpnameSuggestionDTO } from '../../types/api';
 
 interface FastStockOpnameProps {
-  ingredients: IngredientDTO[];
+  opnameSuggestions: OpnameSuggestionDTO[];
   recentAudits: OpnameAuditDTO[];
   onSubmitOpname: (
     stocks: Record<string, number>,
-    recordedBy: string
+    recordedBy: string,
+    entryModes: Record<string, string>
   ) => Promise<OpnameAuditDTO[]>;
 }
 
 export const FastStockOpname: React.FC<FastStockOpnameProps> = ({
-  ingredients,
+  opnameSuggestions,
   recentAudits,
   onSubmitOpname,
 }) => {
   const [stockValues, setStockValues] = useState<Record<string, number>>({});
+  const [entryModes, setEntryModes] = useState<Record<string, string>>({});
   const [staffName, setStaffName] = useState('Staf Dapur Closing');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [latestSubmitted, setLatestSubmitted] = useState<OpnameAuditDTO[]>([]);
 
   useEffect(() => {
-    const initial: Record<string, number> = {};
-    ingredients.forEach((ing) => {
-      initial[ing.id] = ing.current_stock;
+    const initialStocks: Record<string, number> = {};
+    const initialModes: Record<string, string> = {};
+    opnameSuggestions.forEach((s) => {
+      // Dry stable items default directly to POS theoretical remaining!
+      initialStocks[s.ingredient_id] =
+        s.weighing_priority === 'AUTO_POS_MINGGUAN'
+          ? s.pos_estimated_remaining
+          : s.previous_recorded_stock;
+      initialModes[s.ingredient_id] = s.entry_mode_default;
     });
-    setStockValues(initial);
-  }, [ingredients]);
+    setStockValues(initialStocks);
+    setEntryModes(initialModes);
+  }, [opnameSuggestions]);
 
   const handleStep = (id: string, delta: number) => {
+    setEntryModes((prev) => ({ ...prev, [id]: 'MANUAL_WEIGHING' }));
     setStockValues((prev) => ({
       ...prev,
       [id]: Math.max(0, Number(((prev[id] ?? 0) + delta).toFixed(2))),
     }));
   };
 
+  const handleManualInput = (id: string, raw: string) => {
+    setEntryModes((prev) => ({ ...prev, [id]: 'MANUAL_WEIGHING' }));
+    setStockValues((prev) => ({
+      ...prev,
+      [id]: Math.max(0, parseFloat(raw) || 0),
+    }));
+  };
+
+  const handleSyncItemToPOS = (s: OpnameSuggestionDTO) => {
+    setStockValues((prev) => ({ ...prev, [s.ingredient_id]: s.pos_estimated_remaining }));
+    setEntryModes((prev) => ({ ...prev, [s.ingredient_id]: 'AUTO_POS' }));
+  };
+
+  const handleSyncDryGoodsToPOS = () => {
+    const nextStocks = { ...stockValues };
+    const nextModes = { ...entryModes };
+    opnameSuggestions.forEach((s) => {
+      if (s.weighing_priority === 'AUTO_POS_MINGGUAN') {
+        nextStocks[s.ingredient_id] = s.pos_estimated_remaining;
+        nextModes[s.ingredient_id] = 'AUTO_POS';
+      }
+    });
+    setStockValues(nextStocks);
+    setEntryModes(nextModes);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const audits = await onSubmitOpname(stockValues, staffName);
+      const audits = await onSubmitOpname(stockValues, staffName, entryModes);
       setLatestSubmitted(audits);
     } finally {
       setIsSubmitting(false);
@@ -62,7 +101,126 @@ export const FastStockOpname: React.FC<FastStockOpnameProps> = ({
       maximumFractionDigits: 0,
     }).format(val);
 
+  const perishables = opnameSuggestions.filter((s) => s.weighing_priority === 'WAJIB_HARIAN');
+  const dryStable = opnameSuggestions.filter((s) => s.weighing_priority === 'AUTO_POS_MINGGUAN');
   const displayedAudits = latestSubmitted.length > 0 ? latestSubmitted : recentAudits;
+
+  const renderOpnameCard = (s: OpnameSuggestionDTO) => {
+    const val = stockValues[s.ingredient_id] ?? 0;
+    const mode = entryModes[s.ingredient_id] || s.entry_mode_default;
+    const isPerishable = s.weighing_priority === 'WAJIB_HARIAN';
+    const isFast = s.perishability_tier === 'FAST_PERISHABLE';
+
+    return (
+      <div
+        key={s.ingredient_id}
+        className={`p-4 rounded-2xl border transition-all ${
+          isFast
+            ? 'border-terracotta-300 bg-terracotta-50/40'
+            : isPerishable
+              ? 'border-gold-300 bg-gold-50/40'
+              : 'border-parchment-200 bg-parchment-50/50'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h4 className="font-bold text-sm text-espresso-900">{s.ingredient_name}</h4>
+            <p className="text-[11px] text-stone-600 mt-0.5">
+              Umur simpan: <strong>{s.shelf_life_days} hr</strong> · Pakai POS hari ini:{' '}
+              <strong>
+                {s.latest_pos_theoretical_usage} {s.unit}
+              </strong>
+            </p>
+          </div>
+          <span
+            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase shrink-0 ${
+              isFast
+                ? 'bg-rose-100 text-rose-900 border border-rose-300'
+                : isPerishable
+                  ? 'bg-gold-200 text-espresso-950'
+                  : 'bg-blue-50 text-blue-800 border border-blue-200'
+            }`}
+          >
+            {isFast ? 'Gampang Basi' : isPerishable ? 'Semi-Perishable' : 'Awet · Auto-POS'}
+          </span>
+        </div>
+
+        {/* POS Estimation Helper Bar */}
+        <div className="mt-2.5 flex items-center justify-between gap-2 bg-white/80 rounded-xl px-2.5 py-1.5 border border-parchment-200 text-[11px]">
+          <span className="text-stone-600 flex items-center gap-1">
+            <Calculator className="w-3.5 h-3.5 text-terracotta-600 shrink-0" />
+            Est. Sisa POS:{' '}
+            <strong className="text-espresso-900">
+              {s.pos_estimated_remaining} {s.unit}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => handleSyncItemToPOS(s)}
+            className="text-[10px] font-bold text-blue-800 hover:underline"
+          >
+            Ikuti Estimasi POS
+          </button>
+        </div>
+
+        {/* Stepper Controls */}
+        <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-parchment-200">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handleStep(s.ingredient_id, -1)}
+              className="w-8 h-8 rounded-xl bg-parchment-200 hover:bg-stone-300 text-xs font-bold"
+            >
+              -1
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStep(s.ingredient_id, -0.5)}
+              className="w-8 h-8 rounded-xl bg-parchment-200 hover:bg-stone-300 flex items-center justify-center"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              value={val}
+              onChange={(e) => handleManualInput(s.ingredient_id, e.target.value)}
+              className="w-20 text-center font-extrabold text-base py-1.5 px-2 bg-white border border-stone-300 rounded-xl focus:ring-2 focus:ring-gold-400 focus:outline-none"
+            />
+            <span className="text-xs font-bold text-stone-600 uppercase">{s.unit}</span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handleStep(s.ingredient_id, 0.5)}
+              className="w-8 h-8 rounded-xl bg-parchment-200 hover:bg-stone-300 flex items-center justify-center"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStep(s.ingredient_id, 1)}
+              className="w-8 h-8 rounded-xl bg-parchment-200 hover:bg-stone-300 text-xs font-bold"
+            >
+              +1
+            </button>
+          </div>
+        </div>
+
+        <p className="text-[10px] text-stone-500 mt-2 text-right">
+          Mode input:{' '}
+          <strong className="text-espresso-800">
+            {mode === 'AUTO_POS' ? 'Auto-Potong Transaksi POS' : 'Timbangan Fisik Manual'}
+          </strong>
+        </p>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -72,13 +230,13 @@ export const FastStockOpname: React.FC<FastStockOpnameProps> = ({
           <div>
             <div className="flex items-center gap-2 text-gold-300 text-xs font-bold uppercase tracking-wider">
               <ClipboardCheck className="w-4 h-4" />
-              <span>Audit Sisa Pangan & Closing Stock Opname</span>
+              <span>Hybrid Stock Opname: Transaksi POS + Timbang Fisik</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold mt-1">
-              Input Timbangan Fisik & Deteksi Selisih BOM Dapur
+              Audit Closing Dapur (&lt; 2 Menit)
             </h2>
             <p className="text-xs text-stone-300 mt-1 max-w-2xl">
-              Sistem membandingkan sisa stok fisik terhadap pemakaian teoritis berdasarkan POS dan resep BOM untuk mendeteksi kebocoran atau pemborosan tak wajar.
+              Staf dapur cukup menimbang <strong>{perishables.length} bahan gampang basi</strong>. Bahan kering/awet ({dryStable.length} item) otomatis terisi dari pemotongan transaksi POS &amp; resep BOM!
             </p>
           </div>
           <div className="bg-espresso-800/80 px-4 py-2.5 rounded-2xl border border-gold-400/20">
@@ -95,98 +253,64 @@ export const FastStockOpname: React.FC<FastStockOpnameProps> = ({
         </div>
       </div>
 
-      {/* Form Input */}
+      {/* Hybrid Opname Form */}
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-3xl border border-parchment-200 shadow-sm p-6 sm:p-8"
+        className="bg-white rounded-3xl border border-parchment-200 shadow-sm p-6 sm:p-8 space-y-8"
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {ingredients.map((ing) => {
-            const val = stockValues[ing.id] ?? 0;
-            const isLow = val <= ing.safety_stock;
-            return (
-              <div
-                key={ing.id}
-                className={`p-4 rounded-2xl border transition-all ${
-                  isLow ? 'border-rose-300 bg-rose-50/40' : 'border-parchment-200 bg-parchment-50/40'
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h4 className="font-bold text-sm text-espresso-900">{ing.name}</h4>
-                    <p className="text-xs text-stone-500">
-                      Stok Tercatat Sebelumnya: {ing.current_stock} {ing.unit}
-                    </p>
-                  </div>
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                      isLow ? 'bg-rose-100 text-rose-800' : 'bg-gold-100 text-gold-900'
-                    }`}
-                  >
-                    {isLow ? 'Di Bawah Buffer' : 'Buffer Cukup'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-parchment-200">
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleStep(ing.id, -1)}
-                      className="w-8 h-8 rounded-xl bg-parchment-200 hover:bg-stone-300 text-xs font-bold"
-                    >
-                      -1
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStep(ing.id, -0.5)}
-                      className="w-8 h-8 rounded-xl bg-parchment-200 hover:bg-stone-300 flex items-center justify-center"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      value={val}
-                      onChange={(e) =>
-                        setStockValues((prev) => ({
-                          ...prev,
-                          [ing.id]: Math.max(0, parseFloat(e.target.value) || 0),
-                        }))
-                      }
-                      className="w-20 text-center font-extrabold text-base py-1.5 px-2 bg-white border border-stone-300 rounded-xl focus:ring-2 focus:ring-gold-400 focus:outline-none"
-                    />
-                    <span className="text-xs font-bold text-stone-600 uppercase">{ing.unit}</span>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleStep(ing.id, 0.5)}
-                      className="w-8 h-8 rounded-xl bg-parchment-200 hover:bg-stone-300 flex items-center justify-center"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStep(ing.id, 1)}
-                      className="w-8 h-8 rounded-xl bg-parchment-200 hover:bg-stone-300 text-xs font-bold"
-                    >
-                      +1
-                    </button>
-                  </div>
-                </div>
+        {/* SECTION 1: PERISHABLES */}
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-parchment-200">
+            <div className="flex items-center gap-2">
+              <Clock className="w-5 h-5 text-terracotta-600" />
+              <div>
+                <h3 className="text-base font-extrabold text-espresso-900">
+                  1. Wajib Timbang Harian — Bahan Gampang Basi &amp; Semi-Perishable ({perishables.length})
+                </h3>
+                <p className="text-xs text-stone-500">
+                  Umur simpan ≤ 21 hari. Timbang fisik saat closing untuk mendeteksi susut, rusak, atau salah takar.
+                </p>
               </div>
-            );
-          })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {perishables.map(renderOpnameCard)}
+          </div>
         </div>
 
-        <div className="mt-6 pt-5 border-t border-parchment-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+        {/* SECTION 2: DRY / STABLE */}
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-parchment-200">
+            <div className="flex items-center gap-2">
+              <Archive className="w-5 h-5 text-blue-700" />
+              <div>
+                <h3 className="text-base font-extrabold text-espresso-900">
+                  2. Auto-Potong Transaksi POS — Bahan Awet / Kering ({dryStable.length})
+                </h3>
+                <p className="text-xs text-stone-500">
+                  Umur simpan &gt; 21 hari. Otomatis diisi dari perhitungan transaksi kasir × gramasi BOM (cek fisik cukup mingguan).
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSyncDryGoodsToPOS}
+              className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold self-start"
+            >
+              Reset Semua Bahan Awet ke Estimasi POS
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {dryStable.map(renderOpnameCard)}
+          </div>
+        </div>
+
+        <div className="pt-5 border-t border-parchment-200 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-stone-500">
-            Menyimpan hasil opname akan mengaudit selisih BOM & menjalankan ulang seluruh klasifikasi stok di Backend.
+            Saat disimpan, backend mengaudit selisih fisik vs teoritis BOM dan memperbarui rencana belanja esok hari.
           </p>
           <button
             type="submit"
@@ -217,7 +341,7 @@ export const FastStockOpname: React.FC<FastStockOpnameProps> = ({
                 <th className="py-3 px-4">Bahan Baku</th>
                 <th className="py-3 px-3 text-right">Pakai Teoritis</th>
                 <th className="py-3 px-3 text-right">Ekspektasi Sisa</th>
-                <th className="py-3 px-3 text-right">Fisik Aktual</th>
+                <th className="py-3 px-3 text-right">Input Sisa</th>
                 <th className="py-3 px-3 text-right">Selisih (%)</th>
                 <th className="py-3 px-3 text-right">Potensi Rugi</th>
                 <th className="py-3 px-4 text-center">Status Audit</th>
@@ -227,7 +351,14 @@ export const FastStockOpname: React.FC<FastStockOpnameProps> = ({
               {displayedAudits.map((a, idx) => (
                 <tr key={`${a.date}-${a.ingredient_id}-${idx}`} className="hover:bg-parchment-50">
                   <td className="py-3 px-4 font-mono text-[11px]">{a.date}</td>
-                  <td className="py-3 px-4 font-bold text-espresso-900">{a.ingredient_name}</td>
+                  <td className="py-3 px-4">
+                    <p className="font-bold text-espresso-900">{a.ingredient_name}</p>
+                    {a.entry_mode && (
+                      <span className="text-[10px] text-stone-400">
+                        {a.entry_mode === 'AUTO_POS' ? 'Auto-POS' : 'Timbang Fisik'}
+                      </span>
+                    )}
+                  </td>
                   <td className="py-3 px-3 text-right">
                     {a.theoretical_usage} {a.unit}
                   </td>

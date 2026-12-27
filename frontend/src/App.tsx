@@ -13,6 +13,7 @@ import { ActiveTab, Header } from './components/layout/Header';
 import { KPICards } from './components/dashboard/KPICards';
 import { SimulationControls } from './components/dashboard/SimulationControls';
 import { ForecastChart } from './components/dashboard/ForecastChart';
+import { OverstockSalvagePanel } from './components/dashboard/OverstockSalvagePanel';
 import { ProcurementTable } from './components/dashboard/ProcurementTable';
 import { FastStockOpname } from './components/kitchen/FastStockOpname';
 import { ModelLabView } from './components/ml/ModelLabView';
@@ -68,9 +69,10 @@ export const App: React.FC = () => {
 
   const handleSubmitOpname = async (
     stocks: Record<string, number>,
-    recordedBy: string
+    recordedBy: string,
+    entryModes: Record<string, string>
   ): Promise<OpnameAuditDTO[]> => {
-    const res = await SisaBijakApiClient.submitStockOpname(stocks, recordedBy);
+    const res = await SisaBijakApiClient.submitStockOpname(stocks, recordedBy, entryModes);
     setDashboard(res.dashboard);
     return res.submitted_audits;
   };
@@ -156,6 +158,7 @@ export const App: React.FC = () => {
               menuForecasts={dashboard.menu_forecasts}
               simulation={dashboard.simulation}
             />
+            <OverstockSalvagePanel plans={dashboard.procurement_plans} />
             <ProcurementTable
               plans={dashboard.procurement_plans}
               activeFilter={activeFilter}
@@ -167,7 +170,7 @@ export const App: React.FC = () => {
 
         {activeTab === 'audit' && (
           <FastStockOpname
-            ingredients={dashboard.ingredients}
+            opnameSuggestions={dashboard.opname_suggestions}
             recentAudits={dashboard.recent_audits}
             onSubmitOpname={handleSubmitOpname}
           />

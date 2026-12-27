@@ -63,6 +63,25 @@ export interface TrendPointDTO {
   is_forecast: boolean;
 }
 
+export interface OverstockSalvagePlanDTO {
+  excess_qty: number;
+  potential_spoilage_loss_rp: number;
+  target_menu_id: string;
+  target_menu_name: string;
+  bom_qty_per_portion: number;
+  extra_portions_needed: number;
+  clearance_window_days: number;
+  extra_portions_per_day: number;
+  daily_lift_pct_needed: number;
+  menu_price: number;
+  estimated_menu_cogs: number;
+  recommended_discount_pct: number;
+  promo_price: number;
+  expected_waste_reduction_pct: number;
+  net_financial_benefit_rp: number;
+  strategy_summary: string;
+}
+
 export interface ProcurementPlanDTO {
   ingredient_id: string;
   ingredient_name: string;
@@ -83,6 +102,22 @@ export interface ProcurementPlanDTO {
   capital_saved: number;
   prescriptive_action: string;
   reason: string;
+  salvage_plan?: OverstockSalvagePlanDTO | null;
+}
+
+export interface OpnameSuggestionDTO {
+  ingredient_id: string;
+  ingredient_name: string;
+  unit: string;
+  category: string;
+  shelf_life_days: number;
+  perishability_tier: 'FAST_PERISHABLE' | 'SEMI_PERISHABLE' | 'DRY_STABLE';
+  weighing_priority: 'WAJIB_HARIAN' | 'AUTO_POS_MINGGUAN';
+  previous_recorded_stock: number;
+  latest_pos_theoretical_usage: number;
+  inferred_restock: number;
+  pos_estimated_remaining: number;
+  entry_mode_default: 'MANUAL_WEIGHING' | 'AUTO_POS';
 }
 
 export interface IngredientDTO {
@@ -131,6 +166,7 @@ export interface OpnameAuditDTO {
   shrinkage_loss_rp: number;
   audit_status: 'NORMAL' | 'WARNING_DRIFT' | 'ANOMALY_LEAKAGE';
   recorded_by: string;
+  entry_mode?: string;
   recorded_at?: string;
 }
 
@@ -141,6 +177,7 @@ export interface DashboardResponse {
   menu_forecasts: MenuForecastDTO[];
   trend_7d: TrendPointDTO[];
   procurement_plans: ProcurementPlanDTO[];
+  opname_suggestions: OpnameSuggestionDTO[];
   ingredients: IngredientDTO[];
   menus: MenuDTO[];
   boms: RecipeBOMDTO[];

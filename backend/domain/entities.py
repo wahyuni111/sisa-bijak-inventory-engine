@@ -62,6 +62,26 @@ class MenuForecastEntity:
 
 
 @dataclass
+class OverstockSalvagePlanEntity:
+    excess_qty: float
+    potential_spoilage_loss_rp: float
+    target_menu_id: str
+    target_menu_name: str
+    bom_qty_per_portion: float
+    extra_portions_needed: int
+    clearance_window_days: int
+    extra_portions_per_day: float
+    daily_lift_pct_needed: float
+    menu_price: float
+    estimated_menu_cogs: float
+    recommended_discount_pct: int
+    promo_price: float
+    expected_waste_reduction_pct: float
+    net_financial_benefit_rp: float
+    strategy_summary: str
+
+
+@dataclass
 class ProcurementRecommendationEntity:
     ingredient_id: str
     ingredient_name: str
@@ -82,6 +102,23 @@ class ProcurementRecommendationEntity:
     capital_saved: float
     prescriptive_action: str
     reason: str
+    salvage_plan: Optional[OverstockSalvagePlanEntity] = None
+
+
+@dataclass
+class OpnameSuggestionEntity:
+    ingredient_id: str
+    ingredient_name: str
+    unit: str
+    category: str
+    shelf_life_days: int
+    perishability_tier: str  # "FAST_PERISHABLE" | "SEMI_PERISHABLE" | "DRY_STABLE"
+    weighing_priority: str  # "WAJIB_HARIAN" | "AUTO_POS_MINGGUAN"
+    previous_recorded_stock: float
+    latest_pos_theoretical_usage: float
+    inferred_restock: float
+    pos_estimated_remaining: float
+    entry_mode_default: str  # "MANUAL_WEIGHING" | "AUTO_POS"
 
 
 @dataclass
@@ -100,4 +137,5 @@ class OpnameAuditEntity:
     shrinkage_loss_rp: float
     audit_status: str  # "NORMAL" | "WARNING_DRIFT" | "ANOMALY_LEAKAGE"
     recorded_by: str
+    entry_mode: str = "MANUAL_WEIGHING"
     recorded_at: Optional[str] = None

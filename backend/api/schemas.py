@@ -18,6 +18,7 @@ class StockOpnameRequest(BaseModel):
     stocks: Dict[str, float]
     recorded_by: str = Field(default="Staf Dapur Closing", min_length=2, max_length=100)
     audit_date: Optional[str] = None
+    entry_modes: Optional[Dict[str, str]] = None
 
 
 class BOMUpdateRequest(BaseModel):

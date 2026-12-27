@@ -79,6 +79,7 @@ def submit_opname(payload: StockOpnameRequest) -> Dict[str, Any]:
             stocks=payload.stocks,
             recorded_by=payload.recorded_by,
             audit_date=payload.audit_date,
+            entry_modes=payload.entry_modes,
         )
 
 

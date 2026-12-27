@@ -31,7 +31,18 @@ def verify_domain_and_use_cases() -> None:
 
         assert len(dash["menu_forecasts"]) == 5, "Expected 5 menu forecasts"
         assert len(dash["procurement_plans"]) == 8, "Expected 8 ingredient procurement plans"
+        assert len(dash["opname_suggestions"]) == 8, "Expected 8 opname suggestions"
         assert len(dash["trend_7d"]) == 7, "Expected 7 trend points (4 actual + 3 forecast)"
+
+        # Verify Hybrid Opname splits WAJIB_HARIAN vs AUTO_POS_MINGGUAN
+        priorities = {s["weighing_priority"] for s in dash["opname_suggestions"]}
+        assert priorities == {"WAJIB_HARIAN", "AUTO_POS_MINGGUAN"}, f"Unexpected priorities: {priorities}"
+
+        # Verify Prescriptive Overstock Salvage Plan exists on overstocked items (e.g., Keju Mozarella)
+        salvage_plans = [p["salvage_plan"] for p in dash["procurement_plans"] if p.get("salvage_plan")]
+        assert len(salvage_plans) >= 1, "Expected at least one overstock salvage_plan"
+        assert salvage_plans[0]["extra_portions_needed"] > 0
+        assert 5 <= salvage_plans[0]["recommended_discount_pct"] <= 25
 
         # Verify ML Risk classes exist
         risk_classes = {p["risk_class"] for p in dash["procurement_plans"]}

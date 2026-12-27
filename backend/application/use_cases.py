@@ -4,8 +4,9 @@ Application Use Cases orchestrating Domain Services, Repositories, and ML Bridge
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import date, timedelta
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -92,6 +93,14 @@ class SisaBijakUseCases:
             forecasts=forecasts,
             historical_3d_forecasts=hist_3d_avg,
             risk_predictor=self.ml.predict_ingredient_risk,
+            menus=menus,
+        )
+
+        latest_sales = self.sales.get_latest_daily_menu_sales(store.id)
+        opname_suggestions = ReverseBOMDomainService.build_opname_suggestions(
+            ingredients=ingredients,
+            boms=boms,
+            latest_menu_sales=latest_sales,
         )
 
         self.audits.save_procurement_plans(store.id, plan_date, plans)
@@ -115,7 +124,7 @@ class SisaBijakUseCases:
         )
 
         return {
-            "store": store.__dict__,
+            "store": asdict(store),
             "simulation": {
                 "target_date": plan_date,
                 "rainfall_mm": rainfall_mm,
@@ -124,13 +133,14 @@ class SisaBijakUseCases:
                 "promo_active": promo_active,
             },
             "kpis": kpis,
-            "menu_forecasts": [f.__dict__ for f in forecasts],
+            "menu_forecasts": [asdict(f) for f in forecasts],
             "trend_7d": trend_7d,
-            "procurement_plans": [p.__dict__ for p in plans],
-            "ingredients": [i.__dict__ for i in ingredients],
-            "menus": [m.__dict__ for m in menus],
-            "boms": [b.__dict__ for b in boms],
-            "recent_audits": [a.__dict__ for a in latest_audits[:12]],
+            "procurement_plans": [asdict(p) for p in plans],
+            "opname_suggestions": [asdict(s) for s in opname_suggestions],
+            "ingredients": [asdict(i) for i in ingredients],
+            "menus": [asdict(m) for m in menus],
+            "boms": [asdict(b) for b in boms],
+            "recent_audits": [asdict(a) for a in latest_audits[:12]],
         }
 
     def submit_stock_opname(
@@ -138,6 +148,7 @@ class SisaBijakUseCases:
         stocks: Dict[str, float],
         recorded_by: str = "Staf Dapur Closing",
         audit_date: str | None = None,
+        entry_modes: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         store = self.stores.get_active_store()
         if store is None:
@@ -155,6 +166,7 @@ class SisaBijakUseCases:
             latest_menu_sales=latest_sales,
             submitted_stocks=stocks,
             recorded_by=recorded_by,
+            entry_modes=entry_modes,
         )
 
         for ing_id, qty in stocks.items():
@@ -165,7 +177,7 @@ class SisaBijakUseCases:
 
         dashboard = self.get_dashboard_state()
         return {
-            "submitted_audits": [a.__dict__ for a in audits],
+            "submitted_audits": [asdict(a) for a in audits],
             "dashboard": dashboard,
         }
 
