@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # Default ML sandbox profile when seeding initially
     default_profile_id: str = "coffee_bar"
 
+    # Comma-separated allowed CORS origins, or "*" for public demo deployments
+    cors_origins: str = "*"
+
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT / ".env"),
         env_file_encoding="utf-8",

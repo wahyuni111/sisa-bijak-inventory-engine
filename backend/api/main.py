@@ -27,16 +27,31 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description="SISA-BIJAK Backend API (Clean Architecture + XGBoost/RandomForest ML + XAMPP MySQL)",
+    description="SISA-BIJAK Backend API (Clean Architecture + XGBoost/RandomForest ML + SQLite/MySQL)",
     lifespan=lifespan,
 )
 
+raw_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+allow_all_origins = not raw_origins or "*" in raw_origins
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=["*"] if allow_all_origins else raw_origins,
+    allow_credentials=not allow_all_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/", tags=["Root"])
+def root():
+    return {
+        "service": settings.app_name,
+        "version": settings.app_version,
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
+
 
 app.include_router(router)
