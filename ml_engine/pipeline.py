@@ -8,6 +8,7 @@ by the FastAPI backend whenever the user switches business profile or uploads cu
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -19,7 +20,12 @@ from ml_engine.data_generator.culinary_simulator import generate_synthetic_datas
 from ml_engine.models.demand_forecaster import DemandForecaster
 from ml_engine.models.risk_classifier import RiskClassifier
 
-ARTIFACTS_DIR = Path(__file__).resolve().parent / "artifacts"
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+ARTIFACTS_DIR = (
+    Path("/tmp/sisa_bijak/artifacts")
+    if IS_VERCEL
+    else Path(__file__).resolve().parent / "artifacts"
+)
 
 
 def train_and_save_artifacts(

@@ -49,9 +49,8 @@ export const App: React.FC = () => {
       setProfiles(profs.profiles);
       setSalesHistory(hist);
     } catch (err) {
-      const hasRemoteApi = Boolean(import.meta.env.VITE_API_BASE_URL);
-      const hint = hasRemoteApi
-        ? 'Server backend mungkin sedang bangun dari mode sleep (paket gratis Render butuh ±30–50 detik). Tunggu sebentar lalu klik Coba Hubungkan Ulang.'
+      const hint = import.meta.env.PROD
+        ? 'Server sedang menyiapkan model ML (cold start pertama butuh ±5–15 detik). Tunggu sebentar lalu klik Coba Hubungkan Ulang.'
         : 'Pastikan server backend sudah dijalankan di port 8000.';
       setErrorMsg(err instanceof Error ? `${err.message}. ${hint}` : `Gagal terhubung ke server aplikasi. ${hint}`);
     }
@@ -149,7 +148,7 @@ export const App: React.FC = () => {
             <h2 className="text-lg font-extrabold">Server Belum Terhubung</h2>
           </div>
           <p className="text-xs text-stone-700 leading-relaxed">{errorMsg}</p>
-          {!import.meta.env.VITE_API_BASE_URL && (
+          {!import.meta.env.PROD && (
             <pre className="p-3 rounded-xl bg-espresso-900 text-gold-300 text-xs font-mono overflow-x-auto">
               uvicorn backend.api.main:app --reload --port 8000
             </pre>

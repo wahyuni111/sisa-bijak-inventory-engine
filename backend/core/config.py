@@ -5,12 +5,18 @@ Configure via `backend/.env` or environment variables without hardcoding secrets
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+IS_VERCEL = bool(os.environ.get("VERCEL"))
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SQLITE_PATH = BACKEND_ROOT / "data" / "sisa_bijak.db"
+DEFAULT_SQLITE_PATH = (
+    Path("/tmp/sisa_bijak/sisa_bijak.db")
+    if IS_VERCEL
+    else BACKEND_ROOT / "data" / "sisa_bijak.db"
+)
 
 
 class Settings(BaseSettings):
@@ -18,8 +24,8 @@ class Settings(BaseSettings):
     app_version: str = "2.0.0"
 
     # Database backend: "mysql" (XAMPP) or "sqlite" (zero-config local file)
-    # If "auto", tries XAMPP MySQL first and falls back to SQLite gracefully.
-    db_backend: str = "auto"
+    # On Vercel serverless, default directly to SQLite in /tmp so cold starts skip MySQL probing.
+    db_backend: str = "sqlite" if IS_VERCEL else "auto"
 
     # XAMPP MySQL defaults (override in backend/.env if needed)
     mysql_host: str = "127.0.0.1"
