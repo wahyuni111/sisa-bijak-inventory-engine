@@ -10,7 +10,7 @@
 e:\SISA BIJAK\
 ├── ml_engine/                             # [LAYER DATA SCIENCE & ML - PYTHON]
 │   ├── data_generator/
-│   │   └── culinary_simulator.py          # Generator data dummy realistis 365 hari (3 profil UMKM)
+│   │   └── culinary_simulator.py          # Generator data dummy realistis 365 hari (2 profil UMKM: Coffee Bar & Artisan Bakery)
 │   ├── features/
 │   │   └── feature_engineering.py         # Transformasi fitur lag, rolling, cyclical, & risk features
 │   ├── models/

@@ -23,7 +23,7 @@ ARTIFACTS_DIR = Path(__file__).resolve().parent / "artifacts"
 
 
 def train_and_save_artifacts(
-    profile_id: str = "ayam_geprek",
+    profile_id: str = "coffee_bar",
     n_days: int = 365,
     seed: int = 42,
     custom_sales_df: Optional[pd.DataFrame] = None,

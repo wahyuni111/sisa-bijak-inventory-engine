@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     mysql_database: str = "sisa_bijak"
 
     # Default ML sandbox profile when seeding initially
-    default_profile_id: str = "ayam_geprek"
+    default_profile_id: str = "coffee_bar"
 
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT / ".env"),

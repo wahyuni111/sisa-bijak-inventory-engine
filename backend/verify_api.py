@@ -38,7 +38,7 @@ def verify_domain_and_use_cases() -> None:
         priorities = {s["weighing_priority"] for s in dash["opname_suggestions"]}
         assert priorities == {"WAJIB_HARIAN", "AUTO_POS_MINGGUAN"}, f"Unexpected priorities: {priorities}"
 
-        # Verify Prescriptive Overstock Salvage Plan exists on overstocked items (e.g., Keju Mozarella)
+        # Verify Prescriptive Overstock Salvage Plan exists on overstocked items (e.g., Oat Milk / Whipping Cream)
         salvage_plans = [p["salvage_plan"] for p in dash["procurement_plans"] if p.get("salvage_plan")]
         assert len(salvage_plans) >= 1, "Expected at least one overstock salvage_plan"
         assert salvage_plans[0]["extra_portions_needed"] > 0
@@ -54,12 +54,12 @@ def verify_domain_and_use_cases() -> None:
         assert sim_dash["kpis"]["total_predicted_portions"] > 0
 
         # Ensure deterministic baseline opening stock before anomaly test
-        uc.inventory.update_ingredient_stock("ing-ayam", 7.0)
+        uc.inventory.update_ingredient_stock("ing-fresh-milk", 30.0)
         session.flush()
 
         # Test Stock Opname Audit anomaly detection (>-15% variance -> ANOMALY_LEAKAGE)
         opname_res = uc.submit_stock_opname(
-            stocks={"ing-ayam": 0.5},
+            stocks={"ing-fresh-milk": 0.5},
             recorded_by="Test Auditor",
         )
         assert len(opname_res["submitted_audits"]) == 1
@@ -67,8 +67,8 @@ def verify_domain_and_use_cases() -> None:
             opname_res["submitted_audits"][0]["audit_status"] == "ANOMALY_LEAKAGE"
         ), f"Unexpected audit payload: {opname_res['submitted_audits'][0]}"
 
-        # Restore clean initial stock on ing-ayam
-        uc.inventory.update_ingredient_stock("ing-ayam", 5.5)
+        # Restore clean initial stock on ing-fresh-milk
+        uc.inventory.update_ingredient_stock("ing-fresh-milk", 11.0)
 
     print("1. Domain & UseCases verification PASSED.", flush=True)
     print("   Active DB Backend:", db_manager.active_backend, flush=True)

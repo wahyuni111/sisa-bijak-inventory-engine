@@ -99,7 +99,7 @@ def _build_notebook_1_data() -> List[nbf.NotebookNode]:
             "- `inventory_df`: kondisi stok sisa bahan baku per hari beserta label kelas risiko."
         ),
         nbf.v4.new_code_cell(
-            "sales_df, inventory_df, catalog = generate_synthetic_dataset(profile_id='ayam_geprek', n_days=365, seed=42)\n\n"
+            "sales_df, inventory_df, catalog = generate_synthetic_dataset(profile_id='coffee_bar', n_days=365, seed=42)\n\n"
             "print('Profil Usaha       :', catalog.store_name)\n"
             "print('Rentang Tanggal    :', sales_df['date'].min(), 's/d', sales_df['date'].max())\n"
             "print('Total Baris Sales  :', len(sales_df))\n"
@@ -169,7 +169,7 @@ def _build_notebook_2_forecasting() -> List[nbf.NotebookNode]:
         ),
         nbf.v4.new_markdown_cell("## 1. Training & Validasi Kronologis (`TimeSeriesSplit` + 20% Holdout Test)"),
         nbf.v4.new_code_cell(
-            "sales_df, _, _ = generate_synthetic_dataset(profile_id='ayam_geprek', n_days=365, seed=42)\n"
+            "sales_df, _, _ = generate_synthetic_dataset(profile_id='coffee_bar', n_days=365, seed=42)\n"
             "forecaster = DemandForecaster()\n"
             "report = forecaster.fit_and_evaluate(sales_df)\n\n"
             "print(f'Tanggal Cutoff Uji : {report[\"cutoff_date\"]}')\n"
@@ -231,7 +231,7 @@ def _build_notebook_3_classification() -> List[nbf.NotebookNode]:
         ),
         nbf.v4.new_markdown_cell("## 1. Training & Evaluasi Holdout Test Set"),
         nbf.v4.new_code_cell(
-            "_, inventory_df, _ = generate_synthetic_dataset(profile_id='ayam_geprek', n_days=365, seed=42)\n"
+            "_, inventory_df, _ = generate_synthetic_dataset(profile_id='coffee_bar', n_days=365, seed=42)\n"
             "classifier = RiskClassifier()\n"
             "report = classifier.fit_and_evaluate(inventory_df)\n\n"
             "print(f'Tanggal Cutoff Uji : {report[\"cutoff_date\"]}')\n"

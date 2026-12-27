@@ -34,7 +34,7 @@ class SisaBijakUseCases:
         self.sales = SQLAlchemySalesHistoryRepository(session)
         self.audits = SQLAlchemyOpnameAuditRepository(session)
 
-    def ensure_seeded(self, default_profile_id: str = "ayam_geprek") -> None:
+    def ensure_seeded(self, default_profile_id: str = "coffee_bar") -> None:
         store = self.stores.get_active_store()
         if store is not None:
             return
