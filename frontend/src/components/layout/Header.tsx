@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import {
+  Calculator,
   ChevronDown,
   ClipboardEdit,
   HelpCircle,
+  Home,
   LayoutDashboard,
   ShoppingBag,
   Store as StoreIcon,
@@ -11,7 +13,7 @@ import {
 import { OrganicLogo } from './OrganicLogo';
 import { StoreDTO, StoreProfileDTO } from '../../types/api';
 
-export type ActiveTab = 'overview' | 'trends' | 'procurement' | 'inventory';
+export type ActiveTab = 'overview' | 'trends' | 'procurement' | 'sales_sim' | 'inventory';
 
 interface HeaderProps {
   store: StoreDTO;
@@ -20,6 +22,7 @@ interface HeaderProps {
   onSelectTab: (tab: ActiveTab) => void;
   onSwitchStore: (profileId: string) => Promise<void>;
   onOpenGuide: () => void;
+  onBackToLanding: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -29,6 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectTab,
   onSwitchStore,
   onOpenGuide,
+  onBackToLanding,
 }) => {
   const [storeOpen, setStoreOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -37,6 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'overview', label: 'Ringkasan', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'trends', label: 'Tren & Analisis', icon: <TrendingUp className="w-4 h-4" /> },
     { id: 'procurement', label: 'Daftar Belanja', icon: <ShoppingBag className="w-4 h-4" /> },
+    { id: 'sales_sim', label: 'Simulasi Penjualan', icon: <Calculator className="w-4 h-4" /> },
     { id: 'inventory', label: 'Input Stok & Bahan', icon: <ClipboardEdit className="w-4 h-4" /> },
   ];
 
@@ -57,15 +62,22 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 py-3">
           {/* Left: Brand + Store Switcher */}
           <div className="flex items-center gap-3 min-w-0">
-            <OrganicLogo className="w-10 h-10" />
-            <div className="shrink-0">
-              <span className="font-extrabold text-lg tracking-wide text-white block leading-tight">
-                SISA<span className="text-gold-400">-BIJAK</span>
-              </span>
-              <span className="text-[11px] text-stone-400 hidden sm:block">
-                Pantau Stok &amp; Cegah Bahan Terbuang
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={onBackToLanding}
+              title="Kembali ke Halaman Pengenalan SISA-BIJAK"
+              className="flex items-center gap-3 text-left group shrink-0"
+            >
+              <OrganicLogo className="w-10 h-10" />
+              <div className="shrink-0">
+                <span className="font-extrabold text-lg tracking-wide text-white group-hover:text-gold-300 transition-colors block leading-tight">
+                  SISA<span className="text-gold-400">-BIJAK</span>
+                </span>
+                <span className="text-[11px] text-stone-400 hidden sm:block">
+                  Pantau Stok &amp; Cegah Bahan Terbuang
+                </span>
+              </div>
+            </button>
 
             {/* Store / Outlet Switcher */}
             <div className="relative hidden md:block ml-2">
@@ -129,6 +141,16 @@ export const Header: React.FC<HeaderProps> = ({
                 );
               })}
             </nav>
+
+            <button
+              type="button"
+              onClick={onBackToLanding}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-espresso-800 hover:bg-stone-700 text-stone-200 text-xs font-semibold border border-stone-700 whitespace-nowrap transition-colors"
+              title="Lihat Halaman Informasi Sistem"
+            >
+              <Home className="w-3.5 h-3.5 text-gold-400" />
+              <span className="hidden sm:inline">Beranda</span>
+            </button>
 
             <button
               type="button"

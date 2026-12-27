@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, ClipboardEdit, ShoppingBag, TrendingUp, X } from 'lucide-react';
+import { BookOpen, Calculator, ClipboardEdit, ShoppingBag, TrendingUp, X } from 'lucide-react';
 
 interface GuideModalProps {
   isOpen: boolean;
@@ -11,18 +11,23 @@ export const GuideModal: React.FC<GuideModalProps> = ({ isOpen, onClose }) => {
 
   const steps = [
     {
+      icon: <Calculator className="w-5 h-5 text-emerald-700" />,
+      title: '1. Simulasi Penjualan Harian (Potong Stok Otomatis)',
+      desc: 'Buka menu "Simulasi Penjualan" untuk menginput berapa porsi tiap menu yang terjual hari ini tanpa sistem kasir rumit. Sistem otomatis menghitung dan memotong stok bahan baku gudang sesuai takaran resep (BOM).',
+    },
+    {
       icon: <ClipboardEdit className="w-5 h-5 text-terracotta-600" />,
-      title: '1. Input Stok & Takaran Bahan (Setiap Tutup Toko)',
+      title: '2. Input Stok & Takaran Bahan (Setiap Tutup Toko)',
       desc: 'Masuk ke menu "Input Stok & Bahan". Staf dapur cukup menimbang bahan yang gampang basi (seperti susu, cream, atau bahan segar). Bahan yang awet otomatis terhitung dari catatan penjualan. Anda juga bisa menambah bahan baru dan mengubah satuan takaran (kg, gram, liter, ml, pcs).',
     },
     {
       icon: <TrendingUp className="w-5 h-5 text-gold-700" />,
-      title: '2. Pantau Tren Menu, Stok, & Kebocoran Uang',
+      title: '3. Pantau Tren Menu, Stok, & Kebocoran Uang',
       desc: 'Di menu "Tren & Analisis", pilih skala waktu 3 Hari, 1 Minggu, atau 1 Bulan. Anda langsung melihat menu mana yang paling laris, menu mana yang sepi (buat saat ada pesanan saja), bahan apa yang terlalu sering menumpuk, dan berapa perkiraan uang yang hilang akibat selisih dapur.',
     },
     {
       icon: <ShoppingBag className="w-5 h-5 text-blue-700" />,
-      title: '3. Belanja Pas Sesuai Kebutuhan (Jangan Beli yang Menumpuk)',
+      title: '4. Belanja Pas Sesuai Kebutuhan (Jangan Beli yang Menumpuk)',
       desc: 'Buka "Daftar Belanja" atau "Ringkasan". Sistem otomatis memisahkan bahan mana yang wajib dibeli hari ini dan bahan mana yang harus ditahan/jangan dibeli dulu agar tidak kedaluwarsa. Anda juga bisa melihat saran promo untuk menghabiskan stok yang telanjur menumpuk.',
     },
   ];

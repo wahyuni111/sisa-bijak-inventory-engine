@@ -1,7 +1,10 @@
 import {
   DashboardResponse,
+  EditableSalesHistoryResponse,
   IngredientPayload,
   OpnameAuditDTO,
+  SalesSimulationPayload,
+  SalesSimulationResponse,
   SimulationDTO,
   StoreProfileDTO,
 } from '../types/api';
@@ -45,6 +48,20 @@ export class SisaBijakApiClient {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ stocks, recorded_by: recordedBy, entry_modes: entryModes }),
+    });
+  }
+
+  public static getSalesHistory(days: number = 30): Promise<EditableSalesHistoryResponse> {
+    return requestJson<EditableSalesHistoryResponse>(`/api/sales/history?days=${days}`);
+  }
+
+  public static submitSalesSimulation(
+    payload: SalesSimulationPayload
+  ): Promise<SalesSimulationResponse> {
+    return requestJson<SalesSimulationResponse>('/api/sales/simulate-submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     });
   }
 

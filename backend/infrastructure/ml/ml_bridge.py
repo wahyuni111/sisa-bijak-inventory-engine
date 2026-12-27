@@ -173,37 +173,19 @@ class MLBridge:
         temperature_c: float,
         is_holiday: bool,
         promo_active: bool,
+        horizon_days: int = 7,
     ) -> List[Dict[str, Any]]:
-        """Combine last 4 actual POS days + next 3 autoregressive ML forecast days."""
+        """Generate autoregressive ML forecast trend matching the selected horizon (3, 7, or 30 days)."""
         self.ensure_loaded()
         assert self.forecaster is not None
 
         day_labels = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
         points: List[Dict[str, Any]] = []
+        safe_days = max(1, min(int(horizon_days), 30))
 
-        if not sales_df.empty:
-            daily_totals = (
-                sales_df.groupby("date", as_index=False)["portions_sold"]
-                .sum()
-                .sort_values("date")
-                .tail(4)
-            )
-            for _, r in daily_totals.iterrows():
-                dt = date.fromisoformat(str(r["date"]))
-                points.append(
-                    {
-                        "day_name": day_labels[dt.weekday()],
-                        "date": dt.isoformat(),
-                        "total_portions": int(r["portions_sold"]),
-                        "p90_upper": int(r["portions_sold"]),
-                        "is_forecast": False,
-                    }
-                )
-
-        # Autoregressive multi-day forward forecast (3 days)
         working_sales = {k: list(v) for k, v in recent_sales_map.items()}
         anchor = date.fromisoformat(target_date)
-        for step in range(3):
+        for step in range(safe_days):
             step_dt = anchor + timedelta(days=step)
             step_iso = step_dt.isoformat()
             total_p50 = 0.0

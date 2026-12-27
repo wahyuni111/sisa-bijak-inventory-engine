@@ -31,17 +31,25 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
         ? '1 Minggu'
         : '3 Hari';
 
+  const formatShortDate = (iso: string) => {
+    const parts = iso.split('-');
+    if (parts.length !== 3) return iso;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const mIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+    return `${parseInt(parts[2], 10)} ${months[mIdx]}`;
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      {/* Main 7-day Trend */}
+      {/* Main Horizon Forecast Trend */}
       <div className="lg:col-span-2 bg-white rounded-2xl border border-parchment-200 p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-parchment-100">
           <div>
             <h3 className="text-base font-bold text-espresso-900">
-              Grafik Penjualan &amp; Perkiraan Kebutuhan Harian
+              Grafik Perkiraan Kebutuhan Harian ({horizonText})
             </h3>
             <p className="text-xs text-stone-500 mt-0.5">
-              Perbandingan penjualan beberapa hari terakhir dengan perkiraan jumlah porsi ke depan
+              Proyeksi jumlah porsi terjual untuk {simulation.horizon_days} hari ke depan beserta batas cadangan saat ramai
             </p>
           </div>
 
@@ -55,7 +63,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
 
         <div className="h-64 sm:h-72 w-full mt-4">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={trendData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+            <ComposedChart data={trendData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
               <defs>
                 <linearGradient id="p90WarmGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#D4AF37" stopOpacity={0.32} />
@@ -65,6 +73,8 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F4EFE6" />
               <XAxis
                 dataKey="date"
+                tickFormatter={formatShortDate}
+                minTickGap={trendData.length > 10 ? 24 : 8}
                 tick={{ fontSize: 11, fill: '#57534E' }}
                 axisLine={{ stroke: '#E7DFD1' }}
                 tickLine={false}
@@ -103,12 +113,17 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
                 fill="url(#p90WarmGrad)"
               />
               <Line
-                name="Penjualan / Perkiraan Harian"
+                name="Perkiraan Harian"
                 type="monotone"
                 dataKey="total_portions"
                 stroke="#C85A32"
                 strokeWidth={2.5}
-                dot={{ r: 4, fill: '#1C1917', stroke: '#FFFFFF', strokeWidth: 1.5 }}
+                dot={
+                  trendData.length <= 10
+                    ? { r: 4, fill: '#1C1917', stroke: '#FFFFFF', strokeWidth: 1.5 }
+                    : false
+                }
+                activeDot={{ r: 5, fill: '#C85A32', stroke: '#FFFFFF', strokeWidth: 2 }}
               />
             </ComposedChart>
           </ResponsiveContainer>

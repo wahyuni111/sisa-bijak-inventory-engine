@@ -119,6 +119,7 @@ class SisaBijakUseCases:
             temperature_c=temperature_c,
             is_holiday=is_holiday,
             promo_active=promo_active,
+            horizon_days=safe_horizon,
         )
 
         trends = ReverseBOMDomainService.compute_business_trends(
@@ -197,6 +198,189 @@ class SisaBijakUseCases:
         dashboard = self.get_dashboard_state()
         return {
             "submitted_audits": [asdict(a) for a in audits],
+            "dashboard": dashboard,
+        }
+
+    def get_editable_sales_history(self, days: int = 30) -> Dict[str, Any]:
+        store = self.stores.get_active_store()
+        if store is None:
+            raise RuntimeError("No active store found.")
+
+        safe_days = max(1, min(int(days), 30))
+        today = date.today()
+        min_date = today - timedelta(days=safe_days - 1)
+        tomorrow = today + timedelta(days=1)
+        history = self.sales.get_daily_sales_history(
+            store_id=store.id,
+            days=safe_days,
+            up_to_date=today.isoformat(),
+        )
+        return {
+            "today": today.isoformat(),
+            "tomorrow": tomorrow.isoformat(),
+            "min_editable_date": min_date.isoformat(),
+            "max_editable_date": today.isoformat(),
+            "max_window_days": safe_days,
+            "history": history,
+        }
+
+    def submit_sales_simulation(
+        self,
+        sales: Dict[str, int],
+        sale_date: str | None = None,
+        rainfall_mm: float = 10.0,
+        temperature_c: float = 28.0,
+        is_holiday: bool = False,
+        promo_active: bool = False,
+        deduct_stock: bool = True,
+        horizon_days: int = 7,
+    ) -> Dict[str, Any]:
+        store = self.stores.get_active_store()
+        if store is None:
+            raise RuntimeError("No active store found.")
+
+        today = date.today()
+        min_allowed_dt = today - timedelta(days=29)
+        target_sale_date = sale_date or today.isoformat()
+        target_dt = date.fromisoformat(target_sale_date)
+
+        if target_dt > today:
+            raise ValueError(
+                f"Tanggal {target_sale_date} adalah masa depan (masih berupa prediksi) dan tidak dapat diedit. "
+                f"Anda hanya dapat mengedit penjualan hingga hari ini ({today.isoformat()})."
+            )
+        if target_dt < min_allowed_dt:
+            raise ValueError(
+                f"Hanya catatan penjualan 30 hari terakhir ({min_allowed_dt.isoformat()} s/d {today.isoformat()}) yang dapat diedit."
+            )
+
+        menus = self.inventory.get_menus(store.id)
+        ingredients = self.inventory.get_ingredients(store.id)
+        boms = self.inventory.get_boms(store.id)
+        menu_by_id = {m.id: m for m in menus}
+
+        previous_sales = self.sales.get_sales_for_date(store.id, target_sale_date)
+        normalized_sales: Dict[str, int] = {}
+        for m in menus:
+            qty = max(0, int(sales.get(m.id, 0)))
+            normalized_sales[m.id] = qty
+
+        total_portions = sum(normalized_sales.values())
+        previous_total_portions = sum(previous_sales.get(m.id, 0) for m in menus)
+
+        # 1. Per-menu sales breakdown & delta vs previous record
+        sold_menus: List[Dict[str, Any]] = []
+        total_revenue_rp = 0.0
+        previous_revenue_rp = 0.0
+        for m in menus:
+            qty = normalized_sales[m.id]
+            prev_qty = int(previous_sales.get(m.id, 0))
+            revenue = round(qty * m.price, 0)
+            prev_rev = round(prev_qty * m.price, 0)
+            total_revenue_rp += revenue
+            previous_revenue_rp += prev_rev
+            sold_menus.append(
+                {
+                    "menu_id": m.id,
+                    "menu_name": m.name,
+                    "category": m.category,
+                    "previous_portions": prev_qty,
+                    "portions_sold": qty,
+                    "delta_portions": qty - prev_qty,
+                    "unit_price": m.price,
+                    "revenue_rp": revenue,
+                }
+            )
+
+        # 2. Reverse-BOM ingredient consumption (both full day & delta vs previous record)
+        total_usage_by_ing: Dict[str, float] = {}
+        delta_usage_by_ing: Dict[str, float] = {}
+        for bom in boms:
+            if bom.menu_id in menu_by_id:
+                new_p = normalized_sales.get(bom.menu_id, 0)
+                old_p = int(previous_sales.get(bom.menu_id, 0))
+                delta_p = new_p - old_p
+                if new_p > 0:
+                    total_usage_by_ing[bom.ingredient_id] = (
+                        total_usage_by_ing.get(bom.ingredient_id, 0.0) + new_p * bom.quantity_per_portion
+                    )
+                if delta_p != 0:
+                    delta_usage_by_ing[bom.ingredient_id] = (
+                        delta_usage_by_ing.get(bom.ingredient_id, 0.0) + delta_p * bom.quantity_per_portion
+                    )
+
+        ingredient_deductions: List[Dict[str, Any]] = []
+        total_cogs_rp = 0.0
+        for ing in ingredients:
+            day_used_qty = round(total_usage_by_ing.get(ing.id, 0.0), 3)
+            delta_used_qty = round(delta_usage_by_ing.get(ing.id, 0.0), 3)
+            total_cogs_rp += round(day_used_qty * ing.cost_per_unit, 0)
+
+            if day_used_qty <= 0 and delta_used_qty == 0:
+                continue
+
+            stock_before = round(ing.current_stock, 2)
+            # Adjust stock strictly by delta so editing an already-recorded day never double-deducts
+            stock_after = (
+                round(max(0.0, stock_before - delta_used_qty), 2) if deduct_stock else stock_before
+            )
+            shortfall_qty = round(max(0.0, delta_used_qty - stock_before), 2) if delta_used_qty > 0 else 0.0
+
+            if deduct_stock and delta_used_qty != 0:
+                self.inventory.update_ingredient_stock(ing.id, stock_after)
+
+            ingredient_deductions.append(
+                {
+                    "ingredient_id": ing.id,
+                    "ingredient_name": ing.name,
+                    "unit": ing.unit,
+                    "stock_before": stock_before,
+                    "used_qty": round(day_used_qty, 2),
+                    "delta_used_qty": round(delta_used_qty, 2),
+                    "stock_after": stock_after,
+                    "shortfall_qty": shortfall_qty,
+                    "used_cost_rp": round(day_used_qty * ing.cost_per_unit, 0),
+                    "safety_stock": round(ing.safety_stock, 2),
+                    "is_low_after": stock_after <= ing.safety_stock,
+                }
+            )
+
+        # 3. Record/update daily sales into sales history
+        self.sales.upsert_daily_sales(
+            store_id=store.id,
+            sale_date=target_sale_date,
+            menu_portions=normalized_sales,
+            rainfall_mm=rainfall_mm,
+            temperature_c=temperature_c,
+            is_holiday=is_holiday,
+            promo_active=promo_active,
+        )
+        self.session.flush()
+
+        dashboard = self.get_dashboard_state(
+            rainfall_mm=rainfall_mm,
+            temperature_c=temperature_c,
+            is_holiday=is_holiday,
+            promo_active=promo_active,
+            horizon_days=horizon_days,
+        )
+        history_payload = self.get_editable_sales_history(days=30)
+
+        return {
+            "summary": {
+                "sale_date": target_sale_date,
+                "previous_total_portions": previous_total_portions,
+                "total_portions": total_portions,
+                "delta_portions": total_portions - previous_total_portions,
+                "previous_revenue_rp": round(previous_revenue_rp, 0),
+                "total_revenue_rp": round(total_revenue_rp, 0),
+                "total_cogs_rp": round(total_cogs_rp, 0),
+                "estimated_gross_profit_rp": round(total_revenue_rp - total_cogs_rp, 0),
+                "stock_deducted": deduct_stock,
+                "sold_menus": sold_menus,
+                "ingredient_deductions": ingredient_deductions,
+            },
+            "history": history_payload,
             "dashboard": dashboard,
         }
 

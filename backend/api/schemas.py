@@ -40,3 +40,14 @@ class SandboxProfileRequest(BaseModel):
     profile_id: str
     n_days: int = Field(default=365, ge=90, le=730)
     seed: int = Field(default=42, ge=1, le=99999)
+
+
+class SalesSimulationRequest(BaseModel):
+    sales: Dict[str, int]
+    sale_date: Optional[str] = None
+    rainfall_mm: float = Field(default=10.0, ge=0.0, le=120.0)
+    temperature_c: float = Field(default=28.0, ge=15.0, le=42.0)
+    is_holiday: bool = False
+    promo_active: bool = False
+    deduct_stock: bool = True
+    horizon_days: int = Field(default=7, ge=1, le=30)

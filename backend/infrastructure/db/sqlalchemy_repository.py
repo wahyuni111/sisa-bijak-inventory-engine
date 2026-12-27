@@ -277,6 +277,110 @@ class SQLAlchemySalesHistoryRepository(ISalesHistoryRepository):
         ).all()
         return {r.menu_id: float(r.portions_sold) for r in rows}
 
+    def get_sales_for_date(self, store_id: str, sale_date: str) -> Dict[str, int]:
+        target_dt = date.fromisoformat(sale_date)
+        rows = self.session.scalars(
+            select(DailySalesHistoryModel).where(
+                DailySalesHistoryModel.store_id == store_id,
+                DailySalesHistoryModel.sale_date == target_dt,
+            )
+        ).all()
+        return {r.menu_id: int(r.portions_sold) for r in rows}
+
+    def get_daily_sales_history(
+        self, store_id: str, days: int = 30, up_to_date: Optional[str] = None
+    ) -> List[Dict[str, object]]:
+        anchor = date.fromisoformat(up_to_date) if up_to_date else date.today()
+        safe_days = max(1, min(int(days), 30))
+        start_dt = anchor - timedelta(days=safe_days - 1)
+
+        menus = self.session.scalars(
+            select(MenuModel).where(MenuModel.store_id == store_id, MenuModel.is_active.is_(True))
+        ).all()
+        price_map = {m.id: float(m.price) for m in menus}
+
+        rows = self.session.scalars(
+            select(DailySalesHistoryModel).where(
+                DailySalesHistoryModel.store_id == store_id,
+                DailySalesHistoryModel.sale_date >= start_dt,
+                DailySalesHistoryModel.sale_date <= anchor,
+            )
+        ).all()
+
+        by_date: Dict[date, List[DailySalesHistoryModel]] = {}
+        for r in rows:
+            by_date.setdefault(r.sale_date, []).append(r)
+
+        day_labels = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
+        records: List[Dict[str, object]] = []
+        for offset in range(safe_days):
+            cur_dt = anchor - timedelta(days=offset)
+            day_rows = by_date.get(cur_dt, [])
+            menu_sales = {m.id: 0 for m in menus}
+            rainfall = 0.0
+            temp = 28.0
+            is_holiday = False
+            promo_active = False
+
+            for r in day_rows:
+                menu_sales[r.menu_id] = int(r.portions_sold)
+                rainfall = float(r.rainfall_mm)
+                temp = float(r.temperature_c)
+                is_holiday = bool(r.is_holiday)
+                promo_active = bool(r.promo_active)
+
+            total_portions = sum(menu_sales.values())
+            total_revenue = round(
+                sum(qty * price_map.get(mid, 0.0) for mid, qty in menu_sales.items()), 0
+            )
+            records.append(
+                {
+                    "date": cur_dt.isoformat(),
+                    "day_name": day_labels[cur_dt.weekday()],
+                    "is_today": cur_dt == anchor,
+                    "has_record": len(day_rows) > 0,
+                    "total_portions": total_portions,
+                    "total_revenue_rp": total_revenue,
+                    "rainfall_mm": rainfall,
+                    "temperature_c": temp,
+                    "is_holiday": is_holiday,
+                    "promo_active": promo_active,
+                    "menu_sales": menu_sales,
+                }
+            )
+        return records
+
+    def upsert_daily_sales(
+        self,
+        store_id: str,
+        sale_date: str,
+        menu_portions: Dict[str, int],
+        rainfall_mm: float = 10.0,
+        temperature_c: float = 28.0,
+        is_holiday: bool = False,
+        promo_active: bool = False,
+    ) -> None:
+        target_dt = date.fromisoformat(sale_date)
+        self.session.execute(
+            delete(DailySalesHistoryModel).where(
+                DailySalesHistoryModel.store_id == store_id,
+                DailySalesHistoryModel.sale_date == target_dt,
+            )
+        )
+        for menu_id, portions in menu_portions.items():
+            self.session.add(
+                DailySalesHistoryModel(
+                    store_id=store_id,
+                    sale_date=target_dt,
+                    menu_id=menu_id,
+                    portions_sold=max(0, int(portions)),
+                    rainfall_mm=float(rainfall_mm),
+                    temperature_c=float(temperature_c),
+                    is_holiday=bool(is_holiday),
+                    promo_active=bool(promo_active),
+                )
+            )
+
 
 class SQLAlchemyOpnameAuditRepository(IOpnameAuditRepository):
     def __init__(self, session: Session) -> None:

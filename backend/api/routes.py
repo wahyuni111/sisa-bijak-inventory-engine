@@ -11,6 +11,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from backend.api.schemas import (
     BOMUpdateRequest,
     IngredientUpsertRequest,
+    SalesSimulationRequest,
     SandboxProfileRequest,
     SimulationRequest,
     StockOpnameRequest,
@@ -85,6 +86,34 @@ def submit_opname(payload: StockOpnameRequest) -> Dict[str, Any]:
             audit_date=payload.audit_date,
             entry_modes=payload.entry_modes,
         )
+
+
+@router.get("/sales/history")
+def get_sales_history(days: int = 30) -> Dict[str, Any]:
+    with db_manager.session_scope() as session:
+        uc = SisaBijakUseCases(session, ml_bridge)
+        uc.ensure_seeded(settings.default_profile_id)
+        return uc.get_editable_sales_history(days=days)
+
+
+@router.post("/sales/simulate-submit")
+def submit_sales_simulation(payload: SalesSimulationRequest) -> Dict[str, Any]:
+    try:
+        with db_manager.session_scope() as session:
+            uc = SisaBijakUseCases(session, ml_bridge)
+            uc.ensure_seeded(settings.default_profile_id)
+            return uc.submit_sales_simulation(
+                sales=payload.sales,
+                sale_date=payload.sale_date,
+                rainfall_mm=payload.rainfall_mm,
+                temperature_c=payload.temperature_c,
+                is_holiday=payload.is_holiday,
+                promo_active=payload.promo_active,
+                deduct_stock=payload.deduct_stock,
+                horizon_days=payload.horizon_days,
+            )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.put("/bom/{bom_id}")

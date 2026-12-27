@@ -266,3 +266,82 @@ export interface IngredientPayload {
   shelf_life_days: number;
   category: string;
 }
+
+export interface SalesSimulationPayload {
+  sales: Record<string, number>;
+  sale_date?: string;
+  rainfall_mm?: number;
+  temperature_c?: number;
+  is_holiday?: boolean;
+  promo_active?: boolean;
+  deduct_stock?: boolean;
+  horizon_days?: number;
+}
+
+export interface SoldMenuBreakdownDTO {
+  menu_id: string;
+  menu_name: string;
+  category: string;
+  previous_portions: number;
+  portions_sold: number;
+  delta_portions: number;
+  unit_price: number;
+  revenue_rp: number;
+}
+
+export interface IngredientDeductionDTO {
+  ingredient_id: string;
+  ingredient_name: string;
+  unit: string;
+  stock_before: number;
+  used_qty: number;
+  delta_used_qty: number;
+  stock_after: number;
+  shortfall_qty: number;
+  used_cost_rp: number;
+  safety_stock: number;
+  is_low_after: boolean;
+}
+
+export interface SalesSimulationSummaryDTO {
+  sale_date: string;
+  previous_total_portions: number;
+  total_portions: number;
+  delta_portions: number;
+  previous_revenue_rp: number;
+  total_revenue_rp: number;
+  total_cogs_rp: number;
+  estimated_gross_profit_rp: number;
+  stock_deducted: boolean;
+  sold_menus: SoldMenuBreakdownDTO[];
+  ingredient_deductions: IngredientDeductionDTO[];
+}
+
+export interface DailySalesHistoryItemDTO {
+  date: string;
+  day_name: string;
+  is_today: boolean;
+  has_record: boolean;
+  total_portions: number;
+  total_revenue_rp: number;
+  rainfall_mm: number;
+  temperature_c: number;
+  is_holiday: boolean;
+  promo_active: boolean;
+  menu_sales: Record<string, number>;
+}
+
+export interface EditableSalesHistoryResponse {
+  today: string;
+  tomorrow: string;
+  min_editable_date: string;
+  max_editable_date: string;
+  max_window_days: number;
+  history: DailySalesHistoryItemDTO[];
+}
+
+export interface SalesSimulationResponse {
+  summary: SalesSimulationSummaryDTO;
+  history: EditableSalesHistoryResponse;
+  dashboard: DashboardResponse;
+}

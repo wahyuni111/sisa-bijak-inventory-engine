@@ -75,14 +75,14 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
           />
         </label>
 
-        <div className="flex items-center gap-2 bg-espresso-800/90 px-3 py-1.5 rounded-xl border border-stone-700">
+        <div className="flex items-center gap-2.5 bg-espresso-800/90 px-3 py-2 rounded-xl border border-stone-700">
           {simulation.rainfall_mm > 15 ? (
             <CloudRain className="w-4 h-4 text-blue-400 shrink-0" />
           ) : (
             <Sun className="w-4 h-4 text-gold-400 shrink-0" />
           )}
-          <div className="flex flex-col">
-            <span className="text-[10px] text-stone-300 font-semibold">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] leading-none text-stone-300 font-semibold">
               Perkiraan Hujan: {simulation.rainfall_mm > 25 ? 'Deras' : simulation.rainfall_mm > 5 ? 'Gerimis' : 'Cerah'} ({simulation.rainfall_mm} mm)
             </span>
             <input
@@ -94,15 +94,15 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
               onChange={(e) =>
                 onSimulate({ ...simulation, rainfall_mm: Number(e.target.value) })
               }
-              className="w-28 h-1.5 bg-stone-700 rounded-lg appearance-none cursor-pointer accent-gold-400"
+              className="w-32 h-2 bg-stone-700 rounded-lg cursor-pointer accent-gold-400"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2 bg-espresso-800/90 px-3 py-1.5 rounded-xl border border-stone-700">
+        <div className="flex items-center gap-2.5 bg-espresso-800/90 px-3 py-2 rounded-xl border border-stone-700">
           <Thermometer className="w-4 h-4 text-terracotta-400 shrink-0" />
-          <div className="flex flex-col">
-            <span className="text-[10px] text-stone-300 font-semibold">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] leading-none text-stone-300 font-semibold">
               Suhu Udara: {simulation.temperature_c}°C
             </span>
             <input
@@ -114,7 +114,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
               onChange={(e) =>
                 onSimulate({ ...simulation, temperature_c: Number(e.target.value) })
               }
-              className="w-24 h-1.5 bg-stone-700 rounded-lg appearance-none cursor-pointer accent-terracotta-400"
+              className="w-28 h-2 bg-stone-700 rounded-lg cursor-pointer accent-terracotta-400"
             />
           </div>
         </div>

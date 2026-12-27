@@ -94,6 +94,29 @@ class ISalesHistoryRepository(ABC):
     def get_latest_daily_menu_sales(self, store_id: str) -> Dict[str, float]:
         raise NotImplementedError
 
+    @abstractmethod
+    def get_sales_for_date(self, store_id: str, sale_date: str) -> Dict[str, int]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_daily_sales_history(
+        self, store_id: str, days: int = 30, up_to_date: Optional[str] = None
+    ) -> List[Dict[str, object]]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def upsert_daily_sales(
+        self,
+        store_id: str,
+        sale_date: str,
+        menu_portions: Dict[str, int],
+        rainfall_mm: float = 10.0,
+        temperature_c: float = 28.0,
+        is_holiday: bool = False,
+        promo_active: bool = False,
+    ) -> None:
+        raise NotImplementedError
+
 
 class IOpnameAuditRepository(ABC):
     @abstractmethod

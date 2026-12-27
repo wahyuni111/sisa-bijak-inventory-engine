@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, ArrowLeft, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { SisaBijakApiClient } from './api/sisaBijakApi';
 import {
   DashboardResponse,
+  EditableSalesHistoryResponse,
   HorizonDays,
   IngredientPayload,
   OpnameAuditDTO,
+  SalesSimulationPayload,
+  SalesSimulationSummaryDTO,
   SimulationDTO,
   StoreProfileDTO,
 } from './types/api';
 import { ActiveTab, Header } from './components/layout/Header';
+import { LandingPage } from './components/landing/LandingPage';
 import { KPICards } from './components/dashboard/KPICards';
 import { SimulationControls } from './components/dashboard/SimulationControls';
 import { ForecastChart } from './components/dashboard/ForecastChart';
@@ -17,12 +21,15 @@ import { OverstockSalvagePanel } from './components/dashboard/OverstockSalvagePa
 import { ProcurementTable } from './components/dashboard/ProcurementTable';
 import { TrendsDashboardView } from './components/trends/TrendsDashboardView';
 import { FastStockOpname } from './components/kitchen/FastStockOpname';
+import { SalesSimulationView } from './components/sales/SalesSimulationView';
 import { BOMConfigModal } from './components/modal/BOMConfigModal';
 import { GuideModal } from './components/modal/GuideModal';
 
 export const App: React.FC = () => {
+  const [view, setView] = useState<'landing' | 'app'>('landing');
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [salesHistory, setSalesHistory] = useState<EditableSalesHistoryResponse | null>(null);
   const [profiles, setProfiles] = useState<StoreProfileDTO[]>([]);
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'BELI' | 'STOP_RESTOCK'>('ALL');
   const [isBOMModalOpen, setIsBOMModalOpen] = useState(false);
@@ -33,12 +40,14 @@ export const App: React.FC = () => {
   const loadAll = useCallback(async () => {
     try {
       setErrorMsg(null);
-      const [dash, profs] = await Promise.all([
+      const [dash, profs, hist] = await Promise.all([
         SisaBijakApiClient.getDashboard(7),
         SisaBijakApiClient.getStoreProfiles(),
+        SisaBijakApiClient.getSalesHistory(30),
       ]);
       setDashboard(dash);
       setProfiles(profs.profiles);
+      setSalesHistory(hist);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -51,6 +60,20 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  const handleEnterApp = (initialTab: ActiveTab = 'overview') => {
+    setActiveTab(initialTab);
+    setView('app');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (!dashboard && errorMsg) {
+      loadAll();
+    }
+  };
+
+  const handleBackToLanding = () => {
+    setView('landing');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
 
   const handleSimulate = async (next: SimulationDTO) => {
     setIsLoading(true);
@@ -72,6 +95,8 @@ export const App: React.FC = () => {
     try {
       const res = await SisaBijakApiClient.switchStoreProfile(profileId, 365);
       setDashboard(res.dashboard);
+      const hist = await SisaBijakApiClient.getSalesHistory(30);
+      setSalesHistory(hist);
     } finally {
       setIsLoading(false);
     }
@@ -102,6 +127,19 @@ export const App: React.FC = () => {
     setDashboard(updated);
   };
 
+  const handleSubmitSalesSimulation = async (
+    payload: SalesSimulationPayload
+  ): Promise<SalesSimulationSummaryDTO> => {
+    const res = await SisaBijakApiClient.submitSalesSimulation(payload);
+    setDashboard(res.dashboard);
+    setSalesHistory(res.history);
+    return res.summary;
+  };
+
+  if (view === 'landing') {
+    return <LandingPage onEnterApp={handleEnterApp} />;
+  }
+
   if (errorMsg) {
     return (
       <div className="min-h-screen bg-parchment-50 flex items-center justify-center p-6">
@@ -114,14 +152,24 @@ export const App: React.FC = () => {
           <pre className="p-3 rounded-xl bg-espresso-900 text-gold-300 text-xs font-mono overflow-x-auto">
             uvicorn backend.api.main:app --reload --port 8000
           </pre>
-          <button
-            type="button"
-            onClick={loadAll}
-            className="w-full py-2.5 rounded-xl bg-espresso-900 text-white text-xs font-bold flex items-center justify-center gap-2"
-          >
-            <RefreshCw className="w-4 h-4 text-gold-400" />
-            <span>Coba Hubungkan Ulang</span>
-          </button>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <button
+              type="button"
+              onClick={handleBackToLanding}
+              className="flex-1 py-2.5 rounded-xl bg-parchment-100 hover:bg-parchment-200 text-espresso-900 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Kembali ke Beranda</span>
+            </button>
+            <button
+              type="button"
+              onClick={loadAll}
+              className="flex-1 py-2.5 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            >
+              <RefreshCw className="w-4 h-4 text-gold-400" />
+              <span>Coba Hubungkan Ulang</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -129,8 +177,15 @@ export const App: React.FC = () => {
 
   if (!dashboard) {
     return (
-      <div className="min-h-screen bg-parchment-50 flex items-center justify-center text-sm font-semibold text-espresso-900">
-        Memuat SISA-BIJAK...
+      <div className="min-h-screen bg-parchment-50 flex flex-col items-center justify-center gap-3 text-sm font-semibold text-espresso-900">
+        <span>Memuat SISA-BIJAK...</span>
+        <button
+          type="button"
+          onClick={handleBackToLanding}
+          className="text-xs font-bold text-terracotta-700 hover:underline"
+        >
+          Kembali ke Halaman Pengenalan
+        </button>
       </div>
     );
   }
@@ -146,6 +201,7 @@ export const App: React.FC = () => {
         onSelectTab={setActiveTab}
         onSwitchStore={handleSwitchStore}
         onOpenGuide={() => setIsGuideOpen(true)}
+        onBackToLanding={handleBackToLanding}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -222,6 +278,20 @@ export const App: React.FC = () => {
               horizonDays={currentHorizon}
             />
           </div>
+        )}
+
+        {activeTab === 'sales_sim' && (
+          <SalesSimulationView
+            menus={dashboard.menus}
+            ingredients={dashboard.ingredients}
+            boms={dashboard.boms}
+            menuForecasts={dashboard.menu_forecasts}
+            simulation={dashboard.simulation}
+            salesHistory={salesHistory}
+            onSubmitSales={handleSubmitSalesSimulation}
+            onNavigateToProcurement={() => setActiveTab('procurement')}
+            onNavigateToTrends={() => setActiveTab('trends')}
+          />
         )}
 
         {activeTab === 'inventory' && (
