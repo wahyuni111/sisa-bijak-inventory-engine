@@ -5,8 +5,9 @@ Works identically on XAMPP MySQL and SQLite fallback.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional
+import uuid
 
 import pandas as pd
 from sqlalchemy import delete, desc, select
@@ -123,6 +124,86 @@ class SQLAlchemyInventoryRepository(IInventoryRepository):
         if row is not None:
             row.current_stock = round(max(0.0, float(new_stock)), 2)
 
+    def update_ingredient(
+        self,
+        ingredient_id: str,
+        name: str,
+        unit: str,
+        cost_per_unit: float,
+        safety_stock: float,
+        current_stock: float,
+        shelf_life_days: int,
+        category: str,
+        convert_compatible_unit: bool = True,
+    ) -> None:
+        row = self.session.get(IngredientModel, ingredient_id)
+        if row is None:
+            raise ValueError(f"Bahan '{ingredient_id}' tidak ditemukan.")
+
+        old_unit = row.unit.lower().strip()
+        new_unit = unit.lower().strip()
+        scale = 1.0
+        if convert_compatible_unit and old_unit != new_unit:
+            pair = (old_unit, new_unit)
+            if pair in {("kg", "gram"), ("liter", "ml")}:
+                scale = 1000.0
+            elif pair in {("gram", "kg"), ("ml", "liter")}:
+                scale = 0.001
+
+        row.name = name.strip()
+        row.unit = new_unit
+        row.cost_per_unit = round(max(0.0, float(cost_per_unit)), 2)
+        row.safety_stock = round(max(0.0, float(safety_stock)), 2)
+        row.current_stock = round(max(0.0, float(current_stock)), 2)
+        row.shelf_life_days = max(1, int(shelf_life_days))
+        row.category = category.strip()
+
+        if scale != 1.0:
+            boms = self.session.scalars(
+                select(RecipeBOMModel).where(RecipeBOMModel.ingredient_id == ingredient_id)
+            ).all()
+            for bom in boms:
+                bom.quantity_per_portion = round(float(bom.quantity_per_portion) * scale, 4)
+
+    def add_ingredient(
+        self,
+        store_id: str,
+        name: str,
+        unit: str,
+        cost_per_unit: float,
+        safety_stock: float,
+        current_stock: float,
+        shelf_life_days: int,
+        category: str,
+    ) -> IngredientEntity:
+        ing_id = f"ing-{uuid.uuid4().hex[:8]}"
+        row = IngredientModel(
+            id=ing_id,
+            store_id=store_id,
+            name=name.strip(),
+            unit=unit.strip().lower(),
+            cost_per_unit=round(max(0.0, float(cost_per_unit)), 2),
+            safety_stock=round(max(0.0, float(safety_stock)), 2),
+            current_stock=round(max(0.0, float(current_stock)), 2),
+            shelf_life_days=max(1, int(shelf_life_days)),
+            lead_time_days=1,
+            category=category.strip(),
+        )
+        self.session.add(row)
+        self.session.flush()
+        return IngredientEntity(
+            id=row.id,
+            store_id=row.store_id,
+            name=row.name,
+            unit=row.unit,
+            cost_per_unit=float(row.cost_per_unit),
+            safety_stock=float(row.safety_stock),
+            current_stock=float(row.current_stock),
+            shelf_life_days=int(row.shelf_life_days),
+            lead_time_days=int(row.lead_time_days),
+            category=row.category,
+        )
+
     def update_bom_quantity(self, bom_id: int, new_quantity: float) -> None:
         row = self.session.get(RecipeBOMModel, bom_id)
         if row is not None and new_quantity > 0:
@@ -208,6 +289,31 @@ class SQLAlchemyOpnameAuditRepository(IOpnameAuditRepository):
             .order_by(desc(DailyStockOpnameModel.opname_date), desc(DailyStockOpnameModel.id))
             .limit(limit)
         ).all()
+        return self._map_opname_rows(store_id, rows)
+
+    def get_opnames_by_days(self, store_id: str, days: int = 30) -> List[OpnameAuditEntity]:
+        latest_date = self.session.scalar(
+            select(DailyStockOpnameModel.opname_date)
+            .where(DailyStockOpnameModel.store_id == store_id)
+            .order_by(desc(DailyStockOpnameModel.opname_date))
+            .limit(1)
+        )
+        if latest_date is None:
+            return []
+        cutoff = latest_date - timedelta(days=max(0, days - 1))
+        rows = self.session.scalars(
+            select(DailyStockOpnameModel)
+            .where(
+                DailyStockOpnameModel.store_id == store_id,
+                DailyStockOpnameModel.opname_date >= cutoff,
+            )
+            .order_by(DailyStockOpnameModel.opname_date.asc(), DailyStockOpnameModel.id.asc())
+        ).all()
+        return self._map_opname_rows(store_id, rows)
+
+    def _map_opname_rows(
+        self, store_id: str, rows: List[DailyStockOpnameModel]
+    ) -> List[OpnameAuditEntity]:
         ing_map = {
             i.id: i
             for i in self.session.scalars(select(IngredientModel).where(IngredientModel.store_id == store_id)).all()

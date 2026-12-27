@@ -31,8 +31,8 @@ class ProfileCatalog:
 BUSINESS_PROFILES: Dict[str, ProfileCatalog] = {
     "coffee_bar": ProfileCatalog(
         profile_id="coffee_bar",
-        store_name="Simulasi UMKM: Kedai Kopi Specialty & Beverage Bar",
-        location="Kawasan Perkantoran & Kampus (Urban Hub)",
+        store_name="Kedai Kopi & Beverage Bar — Cabang Kota",
+        location="Kawasan Perkantoran & Kampus",
         ingredients=[
             {
                 "id": "ing-fresh-milk",
@@ -195,8 +195,8 @@ BUSINESS_PROFILES: Dict[str, ProfileCatalog] = {
     ),
     "artisan_bakery": ProfileCatalog(
         profile_id="artisan_bakery",
-        store_name="Simulasi UMKM: Artisan Bakery, Pastry & Dessert",
-        location="Distrik Lifestyle & Residensial Premium",
+        store_name="Artisan Bakery & Pastry — Cabang Pusat",
+        location="Distrik Kuliner & Perumahan",
         ingredients=[
             {
                 "id": "ing-flour",

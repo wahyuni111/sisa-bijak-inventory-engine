@@ -49,8 +49,42 @@ def verify_domain_and_use_cases() -> None:
         valid_classes = {"CRITICAL_STOCKOUT", "HEALTHY_RESTOCK", "OVERSTOCK_HOLD", "SPOILAGE_DANGER"}
         assert risk_classes.issubset(valid_classes), f"Unexpected risk classes: {risk_classes}"
 
+        # Verify multi-horizon trends (3d, 7d, 30d)
+        for h in (3, 7, 30):
+            h_dash = uc.get_dashboard_state(horizon_days=h)
+            assert h_dash["trends"]["horizon_days"] == h
+            assert len(h_dash["trends"]["menu_trends"]) == 5
+            assert len(h_dash["trends"]["daily_series"]) == h
+            assert "money_leakage_trends" in h_dash["trends"]
+
+        # Verify manual ingredient addition & metric unit conversion (kg -> gram -> kg)
+        added_dash = uc.add_ingredient(
+            name="Gula Pasir Tes",
+            unit="kg",
+            cost_per_unit=16000.0,
+            safety_stock=2.0,
+            current_stock=5.0,
+            shelf_life_days=90,
+            category="dry",
+        )
+        added_ing = next(i for i in added_dash["ingredients"] if i["name"] == "Gula Pasir Tes")
+        upd_dash = uc.update_ingredient(
+            ingredient_id=added_ing["id"],
+            name="Gula Pasir Tes",
+            unit="gram",
+            cost_per_unit=16.0,
+            safety_stock=2000.0,
+            current_stock=5000.0,
+            shelf_life_days=90,
+            category="dry",
+        )
+        assert any(i["id"] == added_ing["id"] and i["unit"] == "gram" for i in upd_dash["ingredients"])
+
+        # Cleanly re-seed store profile so DB reflects latest friendly store name
+        uc.switch_sandbox_profile(profile_id=settings.default_profile_id, n_days=365, seed=42)
+
         # Simulate extreme weather & holiday
-        sim_dash = uc.get_dashboard_state(rainfall_mm=50.0, temperature_c=23.0, is_holiday=True, promo_active=True)
+        sim_dash = uc.get_dashboard_state(rainfall_mm=50.0, temperature_c=23.0, is_holiday=True, promo_active=True, horizon_days=7)
         assert sim_dash["kpis"]["total_predicted_portions"] > 0
 
         # Ensure deterministic baseline opening stock before anomaly test

@@ -12,6 +12,7 @@ class SimulationRequest(BaseModel):
     temperature_c: float = Field(default=27.5, ge=15.0, le=42.0)
     is_holiday: bool = False
     promo_active: bool = False
+    horizon_days: int = Field(default=7, ge=1, le=30)
 
 
 class StockOpnameRequest(BaseModel):
@@ -22,7 +23,17 @@ class StockOpnameRequest(BaseModel):
 
 
 class BOMUpdateRequest(BaseModel):
-    quantity_per_portion: float = Field(gt=0.0, le=100.0)
+    quantity_per_portion: float = Field(gt=0.0, le=10000.0)
+
+
+class IngredientUpsertRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    unit: str = Field(min_length=1, max_length=20)
+    cost_per_unit: float = Field(ge=0.0)
+    safety_stock: float = Field(ge=0.0)
+    current_stock: float = Field(ge=0.0)
+    shelf_life_days: int = Field(default=7, ge=1, le=365)
+    category: str = Field(default="perishable", max_length=64)
 
 
 class SandboxProfileRequest(BaseModel):

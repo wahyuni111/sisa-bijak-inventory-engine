@@ -10,6 +10,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from backend.api.schemas import (
     BOMUpdateRequest,
+    IngredientUpsertRequest,
     SandboxProfileRequest,
     SimulationRequest,
     StockOpnameRequest,
@@ -43,6 +44,7 @@ def get_dashboard(
     temperature_c: float = 27.5,
     is_holiday: bool = False,
     promo_active: bool = False,
+    horizon_days: int = 7,
 ) -> Dict[str, Any]:
     with db_manager.session_scope() as session:
         uc = SisaBijakUseCases(session, ml_bridge)
@@ -53,6 +55,7 @@ def get_dashboard(
             temperature_c=temperature_c,
             is_holiday=is_holiday,
             promo_active=promo_active,
+            horizon_days=horizon_days,
         )
 
 
@@ -67,6 +70,7 @@ def simulate_forecast(payload: SimulationRequest) -> Dict[str, Any]:
             temperature_c=payload.temperature_c,
             is_holiday=payload.is_holiday,
             promo_active=payload.promo_active,
+            horizon_days=payload.horizon_days,
         )
 
 
@@ -88,6 +92,40 @@ def update_bom(bom_id: int, payload: BOMUpdateRequest) -> Dict[str, Any]:
     with db_manager.session_scope() as session:
         uc = SisaBijakUseCases(session, ml_bridge)
         return uc.update_bom(bom_id=bom_id, new_quantity=payload.quantity_per_portion)
+
+
+@router.post("/ingredients")
+def add_ingredient(payload: IngredientUpsertRequest) -> Dict[str, Any]:
+    with db_manager.session_scope() as session:
+        uc = SisaBijakUseCases(session, ml_bridge)
+        return uc.add_ingredient(
+            name=payload.name,
+            unit=payload.unit,
+            cost_per_unit=payload.cost_per_unit,
+            safety_stock=payload.safety_stock,
+            current_stock=payload.current_stock,
+            shelf_life_days=payload.shelf_life_days,
+            category=payload.category,
+        )
+
+
+@router.put("/ingredients/{ingredient_id}")
+def update_ingredient(ingredient_id: str, payload: IngredientUpsertRequest) -> Dict[str, Any]:
+    try:
+        with db_manager.session_scope() as session:
+            uc = SisaBijakUseCases(session, ml_bridge)
+            return uc.update_ingredient(
+                ingredient_id=ingredient_id,
+                name=payload.name,
+                unit=payload.unit,
+                cost_per_unit=payload.cost_per_unit,
+                safety_stock=payload.safety_stock,
+                current_stock=payload.current_stock,
+                shelf_life_days=payload.shelf_life_days,
+                category=payload.category,
+            )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/ml-lab/metrics")

@@ -24,28 +24,32 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
   menuForecasts,
   simulation,
 }) => {
+  const horizonText =
+    simulation.horizon_days === 30
+      ? '1 Bulan'
+      : simulation.horizon_days === 7
+        ? '1 Minggu'
+        : '3 Hari';
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      {/* Main 7-day Trend + P90 Band */}
+      {/* Main 7-day Trend */}
       <div className="lg:col-span-2 bg-white rounded-2xl border border-parchment-200 p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-parchment-100">
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-espresso-900">
-                Tren Penjualan Aktual & Proyeksi Autoregressive (P50–P90)
-              </h3>
-              <span className="text-[11px] bg-gold-100 text-gold-800 font-bold px-2 py-0.5 rounded-full border border-gold-300">
-                XGBoost + Quantile
-              </span>
-            </div>
+            <h3 className="text-base font-bold text-espresso-900">
+              Grafik Penjualan &amp; Perkiraan Kebutuhan Harian
+            </h3>
             <p className="text-xs text-stone-500 mt-0.5">
-              4 hari penjualan POS terakhir dilanjutkan 3 hari proyeksi ke depan beserta batas atas P90
+              Perbandingan penjualan beberapa hari terakhir dengan perkiraan jumlah porsi ke depan
             </p>
           </div>
 
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-parchment-50 border border-parchment-200 text-xs text-stone-700 self-start">
             <CloudRain className="w-3.5 h-3.5 text-blue-600" />
-            <span>Hujan {simulation.rainfall_mm} mm · {simulation.temperature_c}°C</span>
+            <span>
+              {simulation.rainfall_mm > 20 ? 'Hujan Deras' : simulation.rainfall_mm > 5 ? 'Gerimis' : 'Cerah'} · {simulation.temperature_c}°C
+            </span>
           </div>
         </div>
 
@@ -73,14 +77,14 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
                     return (
                       <div className="bg-espresso-900 text-white p-3 rounded-xl shadow-xl text-xs border border-gold-400/30">
                         <p className="font-bold text-gold-300">
-                          {p.day_name}, {p.date} ({p.is_forecast ? 'Prediksi ML' : 'Data Historis'})
+                          {p.day_name}, {p.date} ({p.is_forecast ? 'Perkiraan' : 'Sudah Terjual'})
                         </p>
                         <p className="mt-1">
-                          Total P50: <strong>{p.total_portions} porsi</strong>
+                          Total Porsi: <strong>{p.total_portions} porsi</strong>
                         </p>
                         {p.is_forecast && (
                           <p className="text-terracotta-200">
-                            Batas Atas P90: <strong>{p.p90_upper} porsi</strong>
+                            Batas Saat Ramai: <strong>{p.p90_upper} porsi</strong>
                           </p>
                         )}
                       </div>
@@ -91,7 +95,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
               />
               <Legend verticalAlign="top" align="right" wrapperStyle={{ fontSize: '11px' }} />
               <Area
-                name="Batas Atas P90 (Buffer)"
+                name="Batas Saat Toko Ramai"
                 type="monotone"
                 dataKey="p90_upper"
                 stroke="#D4AF37"
@@ -99,7 +103,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
                 fill="url(#p90WarmGrad)"
               />
               <Line
-                name="Porsi Aktual / Prediksi P50"
+                name="Penjualan / Perkiraan Harian"
                 type="monotone"
                 dataKey="total_portions"
                 stroke="#C85A32"
@@ -113,7 +117,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
         <div className="mt-3 flex items-center gap-2 text-[11px] text-stone-600 bg-parchment-50 rounded-xl p-2.5 border border-parchment-200">
           <Info className="w-3.5 h-3.5 text-terracotta-600 shrink-0" />
           <span>
-            Selisih antara kurva P90 dan P50 digunakan langsung sebagai dasar perhitungan Dynamic Safety Stock.
+            Area kuning menunjukkan selisih untuk stok cadangan jika toko tiba-tiba ramai, supaya tidak kehabisan bahan.
           </span>
         </div>
       </div>
@@ -121,7 +125,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
       {/* Per-Menu Forecast Breakdown */}
       <div className="bg-white rounded-2xl border border-parchment-200 p-5 shadow-sm flex flex-col">
         <h3 className="text-base font-bold text-espresso-900 pb-3 border-b border-parchment-100">
-          Prediksi Per Menu Esok Hari
+          Perkiraan Terjual per Menu
         </h3>
         <div className="mt-3 space-y-2.5 flex-1 overflow-y-auto">
           {menuForecasts.map((m) => (
@@ -131,16 +135,14 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
             >
               <div>
                 <p className="text-xs font-bold text-espresso-900">{m.menu_name}</p>
-                <p className="text-[11px] text-stone-500">
-                  {m.category} · Error σ = ±{m.residual_std}
-                </p>
+                <p className="text-[11px] text-stone-500">{m.category}</p>
               </div>
               <div className="text-right shrink-0">
                 <p className="text-sm font-extrabold text-terracotta-700">
-                  {Math.round(m.predicted_portions)} porsi
+                  {Math.round(m.predicted_portions)} porsi/hr
                 </p>
                 <p className="text-[10px] font-semibold text-stone-500">
-                  P90: {Math.round(m.predicted_p90)}
+                  {horizonText}: {Math.round(m.predicted_portions_horizon)} porsi
                 </p>
               </div>
             </div>

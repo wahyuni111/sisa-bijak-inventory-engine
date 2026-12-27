@@ -95,31 +95,56 @@ class MLBridge:
         temperature_c: float,
         is_holiday: bool,
         promo_active: bool,
+        horizon_days: int = 7,
     ) -> List[MenuForecastEntity]:
         self.ensure_loaded()
         assert self.forecaster is not None
 
+        anchor = date.fromisoformat(target_date)
         results: List[MenuForecastEntity] = []
+
+        # Simulate up to 7 sequential autoregressive days (capturing weekday/weekend cycle)
+        # and scale cleanly to requested horizon_days (e.g. 3, 7, or 30 days)
+        cycle_days = min(max(horizon_days, 1), 7)
         for menu in menus:
-            recent = recent_sales_map.get(menu.id, [menu.base_demand] * 14)
-            row = build_single_demand_feature_row(
-                menu_id=menu.id,
-                target_date=target_date,
-                rainfall_mm=rainfall_mm,
-                temperature_c=temperature_c,
-                is_holiday=is_holiday,
-                promo_active=promo_active,
-                recent_sales=recent,
-            )
-            pred = self.forecaster.predict(row, menu.id)
+            hist = list(recent_sales_map.get(menu.id, [menu.base_demand] * 14))
+            day1_p50 = 0.0
+            day1_p90 = 0.0
+            day1_std = 2.0
+            sum_p50 = 0.0
+            sum_p90 = 0.0
+
+            for step in range(cycle_days):
+                step_iso = (anchor + timedelta(days=step)).isoformat()
+                row = build_single_demand_feature_row(
+                    menu_id=menu.id,
+                    target_date=step_iso,
+                    rainfall_mm=rainfall_mm if step == 0 else max(0.0, rainfall_mm * 0.6),
+                    temperature_c=temperature_c,
+                    is_holiday=is_holiday if step == 0 else False,
+                    promo_active=promo_active if step == 0 else False,
+                    recent_sales=hist,
+                )
+                pred = self.forecaster.predict(row, menu.id)
+                if step == 0:
+                    day1_p50 = pred["predicted_p50"]
+                    day1_p90 = pred["predicted_p90"]
+                    day1_std = pred["residual_std"]
+                sum_p50 += pred["predicted_p50"]
+                sum_p90 += pred["predicted_p90"]
+                hist.append(pred["predicted_p50"])
+
+            scale_factor = horizon_days / float(cycle_days)
             results.append(
                 MenuForecastEntity(
                     menu_id=menu.id,
                     menu_name=menu.name,
                     category=menu.category,
-                    predicted_portions=pred["predicted_p50"],
-                    predicted_p90=pred["predicted_p90"],
-                    residual_std=pred["residual_std"],
+                    predicted_portions=day1_p50,
+                    predicted_p90=day1_p90,
+                    residual_std=day1_std,
+                    predicted_portions_horizon=round(sum_p50 * scale_factor, 1),
+                    predicted_p90_horizon=round(sum_p90 * scale_factor, 1),
                 )
             )
         return results

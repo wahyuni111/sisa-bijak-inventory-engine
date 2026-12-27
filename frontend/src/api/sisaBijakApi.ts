@@ -1,10 +1,9 @@
 import {
   DashboardResponse,
-  HealthResponse,
-  MLEvaluationResponse,
+  IngredientPayload,
   OpnameAuditDTO,
-  SandboxProfileDTO,
   SimulationDTO,
+  StoreProfileDTO,
 } from '../types/api';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
@@ -25,12 +24,8 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export class SisaBijakApiClient {
-  public static getHealth(): Promise<HealthResponse> {
-    return requestJson<HealthResponse>('/api/health');
-  }
-
-  public static getDashboard(): Promise<DashboardResponse> {
-    return requestJson<DashboardResponse>('/api/dashboard');
+  public static getDashboard(horizonDays: number = 7): Promise<DashboardResponse> {
+    return requestJson<DashboardResponse>(`/api/dashboard?horizon_days=${horizonDays}`);
   }
 
   public static simulateForecast(params: Partial<SimulationDTO>): Promise<DashboardResponse> {
@@ -61,33 +56,37 @@ export class SisaBijakApiClient {
     });
   }
 
-  public static getMLMetrics(): Promise<MLEvaluationResponse> {
-    return requestJson<MLEvaluationResponse>('/api/ml-lab/metrics');
+  public static addIngredient(payload: IngredientPayload): Promise<DashboardResponse> {
+    return requestJson<DashboardResponse>('/api/ingredients', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
   }
 
-  public static getSandboxProfiles(): Promise<{ profiles: SandboxProfileDTO[] }> {
-    return requestJson<{ profiles: SandboxProfileDTO[] }>('/api/sandbox/profiles');
+  public static updateIngredient(
+    ingredientId: string,
+    payload: IngredientPayload
+  ): Promise<DashboardResponse> {
+    return requestJson<DashboardResponse>(`/api/ingredients/${ingredientId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
   }
 
-  public static switchSandboxProfile(
+  public static getStoreProfiles(): Promise<{ profiles: StoreProfileDTO[] }> {
+    return requestJson<{ profiles: StoreProfileDTO[] }>('/api/sandbox/profiles');
+  }
+
+  public static switchStoreProfile(
     profileId: string,
     nDays: number = 365
-  ): Promise<{ metrics: MLEvaluationResponse; dashboard: DashboardResponse }> {
+  ): Promise<{ dashboard: DashboardResponse }> {
     return requestJson('/api/sandbox/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: profileId, n_days: nDays }),
-    });
-  }
-
-  public static uploadSalesCSV(
-    file: File
-  ): Promise<{ rows_ingested: number; metrics: MLEvaluationResponse }> {
-    const formData = new FormData();
-    formData.append('file', file);
-    return requestJson('/api/sandbox/upload-sales', {
-      method: 'POST',
-      body: formData,
     });
   }
 }

@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-27T14:01:33.824422+00:00",
-  "profile_id": "artisan_bakery",
-  "store_name": "Simulasi UMKM: Artisan Bakery, Pastry & Dessert",
+  "generated_at": "2026-12-27T14:34:55.839299+00:00",
+  "profile_id": "coffee_bar",
+  "store_name": "Kedai Kopi & Beverage Bar \u2014 Cabang Kota",
   "dataset_stats": {
     "days": 365,
     "sales_records": 1825,
@@ -15,204 +15,204 @@
     "test_rows": 360,
     "cutoff_date": "2026-10-17",
     "cv_5fold": {
-      "xgb_mean_mae": 4.919,
-      "xgb_std_mae": 0.715,
-      "xgb_mean_rmse": 6.711,
-      "ridge_mean_mae": 4.656
+      "xgb_mean_mae": 5.237,
+      "xgb_std_mae": 0.571,
+      "xgb_mean_rmse": 7.394,
+      "ridge_mean_mae": 5.622
     },
     "models": [
       {
         "model_name": "XGBoost Regressor",
-        "mae": 4.669,
-        "rmse": 6.138,
-        "mape_pct": 8.28,
-        "wape_pct": 8.5,
-        "r2": 0.8822
+        "mae": 5.096,
+        "rmse": 7.095,
+        "mape_pct": 8.36,
+        "wape_pct": 8.77,
+        "r2": 0.9246
       },
       {
         "model_name": "Ridge Regression (Baseline)",
-        "mae": 4.452,
-        "rmse": 5.69,
-        "mape_pct": 8.43,
-        "wape_pct": 8.11,
-        "r2": 0.8988
+        "mae": 5.109,
+        "rmse": 7.207,
+        "mape_pct": 8.85,
+        "wape_pct": 8.79,
+        "r2": 0.9222
       }
     ],
     "feature_importance": [
       {
-        "feature": "sales_lag_7",
-        "importance": 0.2492
+        "feature": "menu_id_menu-kopi-aren",
+        "importance": 0.8997
       },
       {
-        "feature": "menu_id_menu-butter-croissant",
-        "importance": 0.1587
-      },
-      {
-        "feature": "is_weekend",
-        "importance": 0.1192
+        "feature": "rolling_mean_7d",
+        "importance": 0.0193
       },
       {
         "feature": "dow_sin",
-        "importance": 0.085
+        "importance": 0.0153
       },
       {
-        "feature": "rolling_mean_30d",
-        "importance": 0.0687
+        "feature": "menu_id_menu-hot-latte",
+        "importance": 0.0151
+      },
+      {
+        "feature": "is_weekend",
+        "importance": 0.01
+      },
+      {
+        "feature": "sales_lag_7",
+        "importance": 0.0093
       },
       {
         "feature": "promo_active",
-        "importance": 0.0565
+        "importance": 0.0058
       },
       {
-        "feature": "menu_id_menu-brioche-loaf",
-        "importance": 0.0529
+        "feature": "menu_id_menu-caramel-macchiato",
+        "importance": 0.0056
+      },
+      {
+        "feature": "rolling_mean_30d",
+        "importance": 0.0034
       },
       {
         "feature": "is_holiday",
-        "importance": 0.0379
-      },
-      {
-        "feature": "sales_lag_1",
-        "importance": 0.0341
-      },
-      {
-        "feature": "is_payday",
-        "importance": 0.0306
+        "importance": 0.0033
       }
     ],
     "menu_error_std": {
-      "menu-brioche-loaf": 3.356,
-      "menu-burnt-cheesecake": 4.619,
-      "menu-butter-croissant": 7.425,
-      "menu-choco-bomboloni": 5.166,
-      "menu-pain-choco": 5.688
+      "menu-caramel-macchiato": 3.639,
+      "menu-dark-choco": 3.85,
+      "menu-hot-latte": 6.433,
+      "menu-kopi-aren": 9.426,
+      "menu-oat-matcha": 4.83
     },
     "holdout_daily_comparison": [
       {
         "date": "2026-12-07",
-        "actual": 262,
-        "predicted": 250,
-        "predicted_p90": 280
+        "actual": 284,
+        "predicted": 267,
+        "predicted_p90": 313
       },
       {
         "date": "2026-12-08",
-        "actual": 236,
-        "predicted": 222,
-        "predicted_p90": 272
+        "actual": 253,
+        "predicted": 231,
+        "predicted_p90": 296
       },
       {
         "date": "2026-12-09",
-        "actual": 235,
-        "predicted": 215,
-        "predicted_p90": 260
+        "actual": 257,
+        "predicted": 235,
+        "predicted_p90": 276
       },
       {
         "date": "2026-12-10",
-        "actual": 230,
-        "predicted": 219,
-        "predicted_p90": 263
-      },
-      {
-        "date": "2026-12-11",
-        "actual": 303,
-        "predicted": 290,
-        "predicted_p90": 336
-      },
-      {
-        "date": "2026-12-12",
-        "actual": 317,
-        "predicted": 308,
-        "predicted_p90": 353
-      },
-      {
-        "date": "2026-12-13",
-        "actual": 332,
-        "predicted": 322,
-        "predicted_p90": 360
-      },
-      {
-        "date": "2026-12-14",
-        "actual": 227,
-        "predicted": 200,
-        "predicted_p90": 245
-      },
-      {
-        "date": "2026-12-15",
-        "actual": 265,
-        "predicted": 267,
-        "predicted_p90": 298
-      },
-      {
-        "date": "2026-12-16",
-        "actual": 247,
-        "predicted": 222,
-        "predicted_p90": 263
-      },
-      {
-        "date": "2026-12-17",
-        "actual": 282,
-        "predicted": 266,
-        "predicted_p90": 310
-      },
-      {
-        "date": "2026-12-18",
-        "actual": 255,
-        "predicted": 257,
-        "predicted_p90": 302
-      },
-      {
-        "date": "2026-12-19",
-        "actual": 334,
-        "predicted": 309,
-        "predicted_p90": 348
-      },
-      {
-        "date": "2026-12-20",
-        "actual": 356,
-        "predicted": 339,
-        "predicted_p90": 379
-      },
-      {
-        "date": "2026-12-21",
-        "actual": 219,
-        "predicted": 208,
-        "predicted_p90": 253
-      },
-      {
-        "date": "2026-12-22",
-        "actual": 233,
-        "predicted": 207,
-        "predicted_p90": 255
-      },
-      {
-        "date": "2026-12-23",
-        "actual": 283,
-        "predicted": 273,
-        "predicted_p90": 311
-      },
-      {
-        "date": "2026-12-24",
-        "actual": 253,
-        "predicted": 234,
+        "actual": 262,
+        "predicted": 249,
         "predicted_p90": 285
       },
       {
+        "date": "2026-12-11",
+        "actual": 330,
+        "predicted": 323,
+        "predicted_p90": 359
+      },
+      {
+        "date": "2026-12-12",
+        "actual": 356,
+        "predicted": 345,
+        "predicted_p90": 369
+      },
+      {
+        "date": "2026-12-13",
+        "actual": 336,
+        "predicted": 321,
+        "predicted_p90": 361
+      },
+      {
+        "date": "2026-12-14",
+        "actual": 248,
+        "predicted": 221,
+        "predicted_p90": 271
+      },
+      {
+        "date": "2026-12-15",
+        "actual": 282,
+        "predicted": 282,
+        "predicted_p90": 326
+      },
+      {
+        "date": "2026-12-16",
+        "actual": 251,
+        "predicted": 231,
+        "predicted_p90": 269
+      },
+      {
+        "date": "2026-12-17",
+        "actual": 304,
+        "predicted": 273,
+        "predicted_p90": 301
+      },
+      {
+        "date": "2026-12-18",
+        "actual": 272,
+        "predicted": 264,
+        "predicted_p90": 318
+      },
+      {
+        "date": "2026-12-19",
+        "actual": 342,
+        "predicted": 326,
+        "predicted_p90": 355
+      },
+      {
+        "date": "2026-12-20",
+        "actual": 346,
+        "predicted": 325,
+        "predicted_p90": 362
+      },
+      {
+        "date": "2026-12-21",
+        "actual": 234,
+        "predicted": 222,
+        "predicted_p90": 264
+      },
+      {
+        "date": "2026-12-22",
+        "actual": 268,
+        "predicted": 236,
+        "predicted_p90": 279
+      },
+      {
+        "date": "2026-12-23",
+        "actual": 304,
+        "predicted": 293,
+        "predicted_p90": 328
+      },
+      {
+        "date": "2026-12-24",
+        "actual": 266,
+        "predicted": 247,
+        "predicted_p90": 296
+      },
+      {
         "date": "2026-12-25",
-        "actual": 296,
-        "predicted": 257,
-        "predicted_p90": 297
+        "actual": 329,
+        "predicted": 284,
+        "predicted_p90": 324
       },
       {
         "date": "2026-12-26",
-        "actual": 369,
-        "predicted": 328,
-        "predicted_p90": 368
+        "actual": 388,
+        "predicted": 353,
+        "predicted_p90": 388
       },
       {
         "date": "2026-12-27",
-        "actual": 339,
-        "predicted": 318,
-        "predicted_p90": 381
+        "actual": 356,
+        "predicted": 345,
+        "predicted_p90": 398
       }
     ]
   },
@@ -222,27 +222,27 @@
     "test_rows": 584,
     "cutoff_date": "2026-10-16",
     "class_distribution": {
-      "CRITICAL_STOCKOUT": 1369,
-      "HEALTHY_RESTOCK": 980,
-      "OVERSTOCK_HOLD": 502,
-      "SPOILAGE_DANGER": 69
+      "CRITICAL_STOCKOUT": 1597,
+      "HEALTHY_RESTOCK": 870,
+      "OVERSTOCK_HOLD": 412,
+      "SPOILAGE_DANGER": 41
     },
     "models": [
       {
         "model_name": "Random Forest Classifier",
-        "accuracy": 0.976,
-        "macro_f1": 0.9445,
-        "weighted_f1": 0.976,
-        "macro_precision": 0.9447,
-        "macro_recall": 0.9442
+        "accuracy": 0.9777,
+        "macro_f1": 0.9515,
+        "weighted_f1": 0.978,
+        "macro_precision": 0.9253,
+        "macro_recall": 0.9847
       },
       {
         "model_name": "Logistic Regression (Baseline)",
-        "accuracy": 0.9589,
-        "macro_f1": 0.8648,
-        "weighted_f1": 0.9619,
-        "macro_precision": 0.8311,
-        "macro_recall": 0.9602
+        "accuracy": 0.9503,
+        "macro_f1": 0.9315,
+        "weighted_f1": 0.9511,
+        "macro_precision": 0.9004,
+        "macro_recall": 0.9712
       }
     ],
     "labels": [
@@ -253,84 +253,84 @@
     ],
     "confusion_matrix": [
       [
-        255,
+        329,
+        8,
+        0,
+        0
+      ],
+      [
         1,
-        0,
-        0
-      ],
-      [
-        3,
-        193,
-        4,
-        0
-      ],
-      [
-        0,
-        4,
-        116,
+        157,
+        2,
         1
       ],
       [
         0,
         0,
-        1,
-        6
+        78,
+        1
+      ],
+      [
+        0,
+        0,
+        0,
+        7
       ]
     ],
     "per_class_report": {
       "CRITICAL_STOCKOUT": {
-        "precision": 0.9884,
-        "recall": 0.9961,
-        "f1_score": 0.9922,
-        "support": 256
+        "precision": 0.997,
+        "recall": 0.9763,
+        "f1_score": 0.9865,
+        "support": 337
       },
       "HEALTHY_RESTOCK": {
-        "precision": 0.9747,
-        "recall": 0.965,
-        "f1_score": 0.9698,
-        "support": 200
+        "precision": 0.9515,
+        "recall": 0.9752,
+        "f1_score": 0.9632,
+        "support": 161
       },
       "OVERSTOCK_HOLD": {
-        "precision": 0.9587,
-        "recall": 0.9587,
-        "f1_score": 0.9587,
-        "support": 121
+        "precision": 0.975,
+        "recall": 0.9873,
+        "f1_score": 0.9811,
+        "support": 79
       },
       "SPOILAGE_DANGER": {
-        "precision": 0.8571,
-        "recall": 0.8571,
-        "f1_score": 0.8571,
+        "precision": 0.7778,
+        "recall": 1.0,
+        "f1_score": 0.875,
         "support": 7
       }
     },
     "feature_importance": [
       {
         "feature": "days_of_supply",
-        "importance": 0.3822
-      },
-      {
-        "feature": "stock_to_safety_ratio",
-        "importance": 0.2734
+        "importance": 0.3807
       },
       {
         "feature": "shelf_life_pressure",
-        "importance": 0.2219
+        "importance": 0.2549
+      },
+      {
+        "feature": "stock_to_safety_ratio",
+        "importance": 0.2263
       },
       {
         "feature": "shelf_life_days",
-        "importance": 0.0646
+        "importance": 0.0679
       },
       {
         "feature": "log_unit_cost",
-        "importance": 0.0204
+        "importance": 0.0501
       },
       {
         "feature": "menu_dependency_count",
-        "importance": 0.0192
+        "importance": 0.013
       },
       {
         "feature": "demand_velocity_ratio",
-        "importance": 0.0183
+        "importance": 0.0071
       }
     ]
   }

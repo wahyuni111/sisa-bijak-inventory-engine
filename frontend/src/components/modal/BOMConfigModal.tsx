@@ -46,13 +46,14 @@ export const BOMConfigModal: React.FC<BOMConfigModalProps> = ({
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-base">Konfigurasi Bill of Materials (BOM)</h3>
+              <h3 className="font-extrabold text-base">Atur Takaran Resep per Porsi</h3>
               <p className="text-xs text-stone-400">
-                Ubah gramasi bahan per 1 porsi menu untuk mengkalibrasi Reverse-BOM di Backend
+                Sesuaikan takaran bahan yang dipakai untuk 1 porsi menu agar hitungan belanja akurat
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-lg bg-espresso-800 hover:bg-stone-700 flex items-center justify-center text-stone-300"
           >
@@ -64,6 +65,7 @@ export const BOMConfigModal: React.FC<BOMConfigModalProps> = ({
           {menus.map((menu) => (
             <button
               key={menu.id}
+              type="button"
               onClick={() => setSelectedMenuId(menu.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                 activeMenuId === menu.id
@@ -81,7 +83,7 @@ export const BOMConfigModal: React.FC<BOMConfigModalProps> = ({
             <div>
               <h4 className="font-bold text-espresso-900 text-sm flex items-center gap-2">
                 <Utensils className="w-4 h-4 text-terracotta-600" />
-                Komposisi: {selectedMenu?.name}
+                Resep: {selectedMenu?.name}
               </h4>
               <p className="text-xs text-stone-500">
                 Harga Jual: Rp {selectedMenu?.price.toLocaleString('id-ID')}
@@ -89,7 +91,7 @@ export const BOMConfigModal: React.FC<BOMConfigModalProps> = ({
             </div>
             {savedSuccess && (
               <span className="flex items-center gap-1 text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full">
-                <Check className="w-3.5 h-3.5" /> Tersimpan ke DB
+                <Check className="w-3.5 h-3.5" /> Takaran Disimpan
               </span>
             )}
           </div>
@@ -109,7 +111,9 @@ export const BOMConfigModal: React.FC<BOMConfigModalProps> = ({
                     </div>
                     <div>
                       <p className="font-bold text-xs text-espresso-900">{ing.name}</p>
-                      <p className="text-[11px] text-stone-500">BOM ID #{bom.id}</p>
+                      <p className="text-[11px] text-stone-500">
+                        Untuk 1 porsi menu ({ing.unit})
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -131,13 +135,14 @@ export const BOMConfigModal: React.FC<BOMConfigModalProps> = ({
           <div className="p-3 rounded-xl bg-gold-50 border border-gold-200 text-xs text-gold-900 flex items-start gap-2">
             <Info className="w-4 h-4 text-terracotta-600 shrink-0 mt-0.5" />
             <span>
-              Ubah angka gramasi lalu klik di luar kotak input untuk langsung memperbarui database dan menghitung ulang kebutuhan belanja.
+              Ubah angka takaran lalu klik di luar kotak angka untuk langsung memperbarui hitungan belanja bahan.
             </span>
           </div>
         </div>
 
         <div className="p-4 bg-parchment-50 border-t border-parchment-200 flex justify-end">
           <button
+            type="button"
             onClick={onClose}
             className="px-6 py-2 bg-espresso-900 hover:bg-espresso-800 text-white rounded-xl text-xs font-bold"
           >

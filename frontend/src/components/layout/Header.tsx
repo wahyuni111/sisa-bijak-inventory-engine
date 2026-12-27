@@ -1,86 +1,123 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  BarChart3,
-  Boxes,
-  ClipboardCheck,
-  FlaskConical,
-  MapPin,
-  SlidersHorizontal,
+  ChevronDown,
+  ClipboardEdit,
+  HelpCircle,
+  LayoutDashboard,
+  ShoppingBag,
   Store as StoreIcon,
+  TrendingUp,
 } from 'lucide-react';
 import { OrganicLogo } from './OrganicLogo';
-import { StoreDTO } from '../../types/api';
+import { StoreDTO, StoreProfileDTO } from '../../types/api';
 
-export type ActiveTab = 'dashboard' | 'audit' | 'ml_lab' | 'sandbox';
+export type ActiveTab = 'overview' | 'trends' | 'procurement' | 'inventory';
 
 interface HeaderProps {
   store: StoreDTO;
+  profiles: StoreProfileDTO[];
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
-  onOpenBOMModal: () => void;
+  onSwitchStore: (profileId: string) => Promise<void>;
+  onOpenGuide: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   store,
+  profiles,
   activeTab,
   onSelectTab,
-  onOpenBOMModal,
+  onSwitchStore,
+  onOpenGuide,
 }) => {
+  const [storeOpen, setStoreOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+
   const navItems: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'dashboard', label: 'Command Center', icon: <BarChart3 className="w-4 h-4" /> },
-    { id: 'audit', label: 'Audit Opname', icon: <ClipboardCheck className="w-4 h-4" /> },
-    { id: 'ml_lab', label: 'Model Lab & Metrik', icon: <FlaskConical className="w-4 h-4" /> },
-    { id: 'sandbox', label: 'Data Sandbox', icon: <Boxes className="w-4 h-4" /> },
+    { id: 'overview', label: 'Ringkasan', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'trends', label: 'Tren & Analisis', icon: <TrendingUp className="w-4 h-4" /> },
+    { id: 'procurement', label: 'Daftar Belanja', icon: <ShoppingBag className="w-4 h-4" /> },
+    { id: 'inventory', label: 'Input Stok & Bahan', icon: <ClipboardEdit className="w-4 h-4" /> },
   ];
+
+  const handleSelectProfile = async (profileId: string) => {
+    setStoreOpen(false);
+    if (profileId === store.profile_id) return;
+    setSwitching(true);
+    try {
+      await onSwitchStore(profileId);
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 bg-espresso-900 text-parchment-50 border-b border-gold-400/20 shadow-lg">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 py-3">
-          {/* Brand + Active Sandbox Profile */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <OrganicLogo className="w-10 h-10" />
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-xl tracking-wide text-white">
-                    SISA<span className="text-gold-400">-BIJAK</span>
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-terracotta-500/20 text-terracotta-200 border border-terracotta-400/40 px-2 py-0.5 rounded-full">
-                    ML v2.0
-                  </span>
-                </div>
-                <p className="text-[11px] text-stone-400 hidden sm:block">
-                  Data Science Inventory & Food Waste Audit Platform
-                </p>
-              </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+          {/* Left: Brand + Store Switcher */}
+          <div className="flex items-center gap-3 min-w-0">
+            <OrganicLogo className="w-10 h-10" />
+            <div className="shrink-0">
+              <span className="font-extrabold text-lg tracking-wide text-white block leading-tight">
+                SISA<span className="text-gold-400">-BIJAK</span>
+              </span>
+              <span className="text-[11px] text-stone-400 hidden sm:block">
+                Pantau Stok &amp; Cegah Bahan Terbuang
+              </span>
             </div>
 
-            {/* Store / Profile Chip */}
-            <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-espresso-800 border border-gold-400/20">
-              <div className="w-7 h-7 rounded-lg bg-gold-400/15 flex items-center justify-center text-gold-400">
-                <StoreIcon className="w-4 h-4" />
-              </div>
-              <div className="max-w-[260px]">
-                <p className="text-xs font-semibold text-parchment-50 truncate">{store.name}</p>
-                <p className="text-[10px] text-stone-400 flex items-center gap-1 truncate">
-                  <MapPin className="w-3 h-3 text-terracotta-400 shrink-0" />
-                  <span className="truncate">{store.location}</span>
-                </p>
-              </div>
+            {/* Store / Outlet Switcher */}
+            <div className="relative hidden md:block ml-2">
+              <button
+                type="button"
+                onClick={() => setStoreOpen(!storeOpen)}
+                disabled={switching}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-espresso-800 hover:bg-stone-800 border border-gold-400/25 text-left transition-colors"
+              >
+                <StoreIcon className="w-4 h-4 text-gold-400 shrink-0" />
+                <span className="text-xs font-semibold text-parchment-50 max-w-[190px] truncate">
+                  {switching ? 'Mengganti usaha...' : store.name}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+              </button>
+
+              {storeOpen && profiles.length > 0 && (
+                <div className="absolute left-0 mt-2 w-72 bg-espresso-900 border border-stone-700 rounded-2xl shadow-2xl py-1.5 z-50">
+                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400 border-b border-stone-800">
+                    Pilih Jenis / Cabang Usaha
+                  </div>
+                  {profiles.map((p) => (
+                    <button
+                      key={p.profile_id}
+                      type="button"
+                      onClick={() => handleSelectProfile(p.profile_id)}
+                      className={`w-full text-left px-3.5 py-2.5 text-xs hover:bg-espresso-800 transition-colors ${
+                        p.profile_id === store.profile_id
+                          ? 'bg-gold-400/15 text-gold-300 font-bold'
+                          : 'text-stone-200'
+                      }`}
+                    >
+                      <p className="truncate">{p.store_name}</p>
+                      <p className="text-[10px] text-stone-400 truncate mt-0.5">{p.location}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Navigation Tabs & Right Controls */}
-          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2">
+          {/* Right: Clean Single-Row Navigation + Guide Button */}
+          <div className="flex items-center gap-2 overflow-x-auto">
             <nav className="flex items-center gap-1 bg-espresso-950/70 p-1 rounded-xl border border-stone-800">
               {navItems.map((item) => {
                 const active = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => onSelectTab(item.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
                       active
                         ? 'bg-gradient-to-r from-gold-400 to-terracotta-400 text-espresso-950 shadow-sm'
                         : 'text-stone-300 hover:text-white hover:bg-espresso-800'
@@ -94,12 +131,12 @@ export const Header: React.FC<HeaderProps> = ({
             </nav>
 
             <button
-              onClick={onOpenBOMModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-espresso-800 hover:bg-stone-700 text-stone-200 hover:text-gold-300 text-xs font-semibold border border-stone-700 transition-colors"
-              title="Ubah gramasi bahan per menu"
+              type="button"
+              onClick={onOpenGuide}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-espresso-800 hover:bg-stone-700 text-gold-300 text-xs font-semibold border border-gold-400/30 whitespace-nowrap transition-colors"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-gold-400" />
-              <span className="hidden sm:inline">Resep BOM</span>
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Panduan</span>
             </button>
           </div>
         </div>

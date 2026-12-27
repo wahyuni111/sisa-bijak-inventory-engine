@@ -31,15 +31,15 @@ export const OverstockSalvagePanel: React.FC<OverstockSalvagePanelProps> = ({ pl
               <Sparkles className="w-4 h-4" />
             </span>
             <h3 className="text-base font-extrabold text-espresso-900">
-              Rekomendasi Penyelamatan Overstock (Prescriptive Data Science)
+              Saran Habiskan Stok yang Menumpuk
             </h3>
           </div>
           <p className="text-xs text-stone-500 mt-1">
-            Menghubungkan bahan berlebih dari Klasifikasi ML ke menu pemicu (Reverse-BOM), target porsi clearance, dan batas diskon aman di atas HPP (COGS).
+            Daripada bahan terbuang atau turun kualitas, salurkan lewat menu yang paling cocok dengan harga promo yang tetap untung.
           </p>
         </div>
         <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 self-start">
-          {salvageItems.length} Bahan Butuh Penyaluran Stok
+          {salvageItems.length} Bahan Perlu Disalurkan
         </span>
       </div>
 
@@ -57,7 +57,6 @@ export const OverstockSalvagePanel: React.FC<OverstockSalvagePanelProps> = ({ pl
                   : 'bg-parchment-50 border-gold-300'
               }`}
             >
-              {/* Header */}
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
@@ -65,18 +64,18 @@ export const OverstockSalvagePanel: React.FC<OverstockSalvagePanelProps> = ({ pl
                       {item.ingredient_name}
                     </h4>
                     <span
-                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
                         isSpoilage
                           ? 'bg-rose-700 text-white'
                           : 'bg-gold-200 text-espresso-950'
                       }`}
                     >
-                      {item.risk_class.replace('_', ' ')}
+                      {isSpoilage ? 'Rawan Basi' : 'Stok Menumpuk'}
                     </span>
                   </div>
                   <p className="text-xs text-stone-600 mt-0.5">
-                    Surplus: <strong className="text-rose-800">{sp.excess_qty} {item.unit}</strong>{' '}
-                    · Potensi Rugi Basi:{' '}
+                    Kelebihan: <strong className="text-rose-800">{sp.excess_qty} {item.unit}</strong>{' '}
+                    · Potensi Rugi Jika Basi:{' '}
                     <strong className="text-rose-900">
                       {formatRupiah(sp.potential_spoilage_loss_rp)}
                     </strong>
@@ -86,30 +85,29 @@ export const OverstockSalvagePanel: React.FC<OverstockSalvagePanelProps> = ({ pl
                 <div className="text-right shrink-0">
                   <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-terracotta-800 bg-white border border-terracotta-200 px-2.5 py-1 rounded-xl">
                     <TrendingDown className="w-3.5 h-3.5" />
-                    Waste -{sp.expected_waste_reduction_pct}%
+                    Susut -{sp.expected_waste_reduction_pct}%
                   </span>
                 </div>
               </div>
 
-              {/* Metrics Grid */}
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="bg-white/90 rounded-xl p-2.5 border border-parchment-200">
                   <p className="text-[10px] text-stone-500 uppercase font-semibold flex items-center gap-1">
                     <Target className="w-3 h-3 text-terracotta-600" />
-                    Target Menu
+                    Menu Penyalur
                   </p>
                   <p className="font-bold text-espresso-900 mt-0.5 truncate" title={sp.target_menu_name}>
                     {sp.target_menu_name}
                   </p>
                   <p className="text-[10px] text-stone-500">
-                    BOM: {sp.bom_qty_per_portion} {item.unit}/porsi
+                    Takaran: {sp.bom_qty_per_portion} {item.unit}/porsi
                   </p>
                 </div>
 
                 <div className="bg-white/90 rounded-xl p-2.5 border border-parchment-200">
                   <p className="text-[10px] text-stone-500 uppercase font-semibold flex items-center gap-1">
                     <Flame className="w-3 h-3 text-gold-700" />
-                    Kuota Clearance
+                    Target Tambahan
                   </p>
                   <p className="font-extrabold text-terracotta-700 mt-0.5">
                     +{sp.extra_portions_needed} porsi
@@ -122,13 +120,13 @@ export const OverstockSalvagePanel: React.FC<OverstockSalvagePanelProps> = ({ pl
                 <div className="bg-white/90 rounded-xl p-2.5 border border-parchment-200">
                   <p className="text-[10px] text-stone-500 uppercase font-semibold flex items-center gap-1">
                     <Tag className="w-3 h-3 text-blue-700" />
-                    Promo Aman HPP
+                    Saran Diskon
                   </p>
                   <p className="font-extrabold text-blue-800 mt-0.5">
                     Diskon {sp.recommended_discount_pct}%
                   </p>
                   <p className="text-[10px] text-stone-500">
-                    {formatRupiah(sp.promo_price)} (HPP {formatRupiah(sp.estimated_menu_cogs)})
+                    {formatRupiah(sp.promo_price)} (Modal {formatRupiah(sp.estimated_menu_cogs)})
                   </p>
                 </div>
               </div>

@@ -60,18 +60,21 @@ class SisaBijakUseCases:
         temperature_c: float = 27.5,
         is_holiday: bool = False,
         promo_active: bool = False,
+        horizon_days: int = 7,
     ) -> Dict[str, Any]:
         store = self.stores.get_active_store()
         if store is None:
             raise RuntimeError("No active store found in database.")
 
+        safe_horizon = horizon_days if horizon_days in (1, 3, 7, 30) else 7
         plan_date = target_date or (date.today() + timedelta(days=1)).isoformat()
         ingredients = self.inventory.get_ingredients(store.id)
         menus = self.inventory.get_menus(store.id)
         boms = self.inventory.get_boms(store.id)
-        recent_sales_map = self.sales.get_recent_sales_map(store.id)
+        recent_sales_map = self.sales.get_recent_sales_map(store.id, lookback_days=60)
         sales_df = self.sales.get_sales_dataframe(store.id)
         latest_audits = self.audits.get_latest_opnames(store.id, limit=24)
+        opnames_history = self.audits.get_opnames_by_days(store.id, days=safe_horizon)
 
         forecasts = self.ml.predict_menus_for_date(
             menus=menus,
@@ -81,6 +84,7 @@ class SisaBijakUseCases:
             temperature_c=temperature_c,
             is_holiday=is_holiday,
             promo_active=promo_active,
+            horizon_days=safe_horizon,
         )
 
         hist_3d_avg = {
@@ -94,6 +98,7 @@ class SisaBijakUseCases:
             historical_3d_forecasts=hist_3d_avg,
             risk_predictor=self.ml.predict_ingredient_risk,
             menus=menus,
+            horizon_days=safe_horizon,
         )
 
         latest_sales = self.sales.get_latest_daily_menu_sales(store.id)
@@ -116,11 +121,23 @@ class SisaBijakUseCases:
             promo_active=promo_active,
         )
 
+        trends = ReverseBOMDomainService.compute_business_trends(
+            sales_df=sales_df,
+            opnames_history=opnames_history,
+            menus=menus,
+            ingredients=ingredients,
+            boms=boms,
+            forecasts=forecasts,
+            plans=plans,
+            horizon_days=safe_horizon,
+        )
+
         kpis = ReverseBOMDomainService.compute_executive_kpis(
             plans=plans,
             forecasts=forecasts,
             menus=menus,
             latest_audits=latest_audits,
+            horizon_days=safe_horizon,
         )
 
         return {
@@ -131,10 +148,12 @@ class SisaBijakUseCases:
                 "temperature_c": temperature_c,
                 "is_holiday": is_holiday,
                 "promo_active": promo_active,
+                "horizon_days": safe_horizon,
             },
             "kpis": kpis,
             "menu_forecasts": [asdict(f) for f in forecasts],
             "trend_7d": trend_7d,
+            "trends": trends,
             "procurement_plans": [asdict(p) for p in plans],
             "opname_suggestions": [asdict(s) for s in opname_suggestions],
             "ingredients": [asdict(i) for i in ingredients],
@@ -183,6 +202,57 @@ class SisaBijakUseCases:
 
     def update_bom(self, bom_id: int, new_quantity: float) -> Dict[str, Any]:
         self.inventory.update_bom_quantity(bom_id, new_quantity)
+        self.session.flush()
+        return self.get_dashboard_state()
+
+    def update_ingredient(
+        self,
+        ingredient_id: str,
+        name: str,
+        unit: str,
+        cost_per_unit: float,
+        safety_stock: float,
+        current_stock: float,
+        shelf_life_days: int,
+        category: str,
+    ) -> Dict[str, Any]:
+        self.inventory.update_ingredient(
+            ingredient_id=ingredient_id,
+            name=name,
+            unit=unit,
+            cost_per_unit=cost_per_unit,
+            safety_stock=safety_stock,
+            current_stock=current_stock,
+            shelf_life_days=shelf_life_days,
+            category=category,
+            convert_compatible_unit=True,
+        )
+        self.session.flush()
+        return self.get_dashboard_state()
+
+    def add_ingredient(
+        self,
+        name: str,
+        unit: str,
+        cost_per_unit: float,
+        safety_stock: float,
+        current_stock: float,
+        shelf_life_days: int,
+        category: str,
+    ) -> Dict[str, Any]:
+        store = self.stores.get_active_store()
+        if store is None:
+            raise RuntimeError("No active store found.")
+        self.inventory.add_ingredient(
+            store_id=store.id,
+            name=name,
+            unit=unit,
+            cost_per_unit=cost_per_unit,
+            safety_stock=safety_stock,
+            current_stock=current_stock,
+            shelf_life_days=shelf_life_days,
+            category=category,
+        )
         self.session.flush()
         return self.get_dashboard_state()
 

@@ -48,6 +48,35 @@ class IInventoryRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def update_ingredient(
+        self,
+        ingredient_id: str,
+        name: str,
+        unit: str,
+        cost_per_unit: float,
+        safety_stock: float,
+        current_stock: float,
+        shelf_life_days: int,
+        category: str,
+        convert_compatible_unit: bool = True,
+    ) -> None:
+        raise NotImplementedError
+
+    @abstractmethod
+    def add_ingredient(
+        self,
+        store_id: str,
+        name: str,
+        unit: str,
+        cost_per_unit: float,
+        safety_stock: float,
+        current_stock: float,
+        shelf_life_days: int,
+        category: str,
+    ) -> IngredientEntity:
+        raise NotImplementedError
+
+    @abstractmethod
     def update_bom_quantity(self, bom_id: int, new_quantity: float) -> None:
         raise NotImplementedError
 
@@ -69,6 +98,10 @@ class ISalesHistoryRepository(ABC):
 class IOpnameAuditRepository(ABC):
     @abstractmethod
     def get_latest_opnames(self, store_id: str, limit: int = 20) -> List[OpnameAuditEntity]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_opnames_by_days(self, store_id: str, days: int = 30) -> List[OpnameAuditEntity]:
         raise NotImplementedError
 
     @abstractmethod

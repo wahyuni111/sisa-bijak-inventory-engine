@@ -59,6 +59,8 @@ class MenuForecastEntity:
     predicted_portions: float
     predicted_p90: float
     residual_std: float
+    predicted_portions_horizon: float = 0.0
+    predicted_p90_horizon: float = 0.0
 
 
 @dataclass
@@ -93,8 +95,13 @@ class ProcurementRecommendationEntity:
     gross_p90_need: float
     dynamic_safety_stock: float
     net_recommendation: float
+    gross_horizon_need: float
+    net_recommendation_horizon: float
+    estimated_cost_horizon: float
+    horizon_days: int
     days_of_supply: float
     risk_class: str
+    risk_label: str
     risk_confidence: float
     risk_probabilities: Dict[str, float]
     action_status: str  # "BELI" | "HOLD" | "STOP RESTOCK"

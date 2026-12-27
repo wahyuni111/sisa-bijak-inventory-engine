@@ -1,13 +1,16 @@
 """
 Pure Domain Services: Reverse-BOM, Dynamic Safety Stock, Overstock Salvage Optimizer,
-Stock Variance Audit, Hybrid Opname Suggestions, and Executive KPIs.
+Stock Variance Audit, Hybrid Opname Suggestions, Multi-Horizon Trends, and Executive KPIs.
 Contains zero infrastructure or database code.
 """
 
 from __future__ import annotations
 
 import math
+from datetime import date, timedelta
 from typing import Any, Callable, Dict, List, Optional
+
+import pandas as pd
 
 from backend.domain.entities import (
     IngredientEntity,
@@ -20,9 +23,16 @@ from backend.domain.entities import (
     RecipeBOMEntity,
 )
 
+RISK_LABEL_ID: Dict[str, str] = {
+    "CRITICAL_STOCKOUT": "Stok Hampir Habis",
+    "HEALTHY_RESTOCK": "Perlu Belanja Normal",
+    "OVERSTOCK_HOLD": "Stok Masih Banyak",
+    "SPOILAGE_DANGER": "Rawan Basi / Menumpuk",
+}
+
 
 class ReverseBOMDomainService:
-    """Computes Gross Need, Dynamic Safety Stock, Overstock Salvage, and Stock Variance Audits."""
+    """Computes Gross Need, Dynamic Safety Stock, Overstock Salvage, Trends, and Stock Audits."""
 
     @staticmethod
     def _compute_menu_cogs_map(
@@ -46,12 +56,6 @@ class ReverseBOMDomainService:
         forecast_by_menu: Dict[str, MenuForecastEntity],
         menu_cogs_map: Dict[str, float],
     ) -> Optional[OverstockSalvagePlanEntity]:
-        """
-        Prescriptive Overstock Optimizer:
-        1) Calculates excess stock above safe shelf-life horizon
-        2) Attributes highest-leverage menu via Reverse-BOM
-        3) Computes clearance portion quota & margin-safe promo discount
-        """
         if not rel_boms:
             return None
 
@@ -65,7 +69,6 @@ class ReverseBOMDomainService:
         if excess_qty <= 0.05:
             return None
 
-        # Pick best salvage menu maximizing consumption leverage * forecasted demand * price
         best_bom: Optional[RecipeBOMEntity] = None
         best_score = -1.0
         for bom in rel_boms:
@@ -90,15 +93,15 @@ class ReverseBOMDomainService:
         extra_per_day = round(extra_portions_needed / clearance_window_days, 1)
         daily_lift_pct = round((extra_per_day / max(target_fc.predicted_portions, 1.0)) * 100.0, 1)
 
-        # Price elasticity heuristic (elasticity ~ -1.8) capped to protect minimum 15% margin above COGS
         est_cogs = menu_cogs_map.get(target_menu.id, target_menu.price * 0.55)
         raw_disc = min(0.25, max(0.05, (daily_lift_pct / 100.0) / 1.8))
         stepped_disc_pct = int(round((raw_disc * 100.0) / 5.0) * 5)
         stepped_disc_pct = max(5, min(25, stepped_disc_pct))
 
-        # Ensure promo price >= COGS * 1.15
         min_safe_price = est_cogs * 1.15
-        max_safe_disc_pct = max(0, int(math.floor((1.0 - (min_safe_price / max(target_menu.price, 1.0))) * 20) * 5))
+        max_safe_disc_pct = max(
+            0, int(math.floor((1.0 - (min_safe_price / max(target_menu.price, 1.0))) * 20) * 5)
+        )
         recommended_discount_pct = min(stepped_disc_pct, max(5, max_safe_disc_pct))
         promo_price = round(target_menu.price * (1.0 - recommended_discount_pct / 100.0), -2)
 
@@ -111,10 +114,10 @@ class ReverseBOMDomainService:
         expected_waste_reduction_pct = round(min(95.0, 72.0 + recommended_discount_pct * 0.9), 1)
 
         strategy_summary = (
-            f"Salurkan {excess_qty} {ing.unit} berlebih lewat {target_menu.name}: "
-            f"target +{extra_portions_needed} porsi dalam {clearance_window_days} hari "
-            f"(+{extra_per_day} porsi/hari) dengan promo {recommended_discount_pct}% "
-            f"(Rp {promo_price:,.0f})."
+            f"Habiskan kelebihan {excess_qty} {ing.unit} lewat menu {target_menu.name}: "
+            f"target jual +{extra_portions_needed} porsi dalam {clearance_window_days} hari "
+            f"(+{extra_per_day} porsi/hari) dengan diskon {recommended_discount_pct}% "
+            f"(harga promo Rp {promo_price:,.0f})."
         )
 
         return OverstockSalvagePlanEntity(
@@ -144,6 +147,7 @@ class ReverseBOMDomainService:
         historical_3d_forecasts: Dict[str, float],
         risk_predictor: Callable[[Dict[str, Any]], Dict[str, Any]],
         menus: Optional[List[MenuEntity]] = None,
+        horizon_days: int = 7,
     ) -> List[ProcurementRecommendationEntity]:
         forecast_by_menu = {f.menu_id: f for f in forecasts}
         menus_by_id = {m.id: m for m in (menus or [])}
@@ -158,9 +162,9 @@ class ReverseBOMDomainService:
             rel_boms = boms_by_ing.get(ing.id, [])
             menu_dep_count = len(rel_boms)
 
-            # 1. Reverse-BOM Gross Forecast (P50) & Upper Uncertainty (P90)
             gross_p50 = 0.0
             gross_p90 = 0.0
+            gross_horizon = 0.0
             avg_3d_need = 0.0
 
             for bom in rel_boms:
@@ -169,18 +173,19 @@ class ReverseBOMDomainService:
                     continue
                 gross_p50 += fc.predicted_portions * bom.quantity_per_portion
                 gross_p90 += fc.predicted_p90 * bom.quantity_per_portion
+                horizon_portions = fc.predicted_portions_horizon or (fc.predicted_portions * horizon_days)
+                gross_horizon += horizon_portions * bom.quantity_per_portion
                 hist_menu_avg = historical_3d_forecasts.get(bom.menu_id, fc.predicted_portions)
                 avg_3d_need += hist_menu_avg * bom.quantity_per_portion
 
             gross_p50 = round(gross_p50, 2)
             gross_p90 = round(max(gross_p50, gross_p90), 2)
+            gross_horizon = round(gross_horizon, 2)
             avg_3d_need = max(avg_3d_need, 0.05)
 
-            # 2. Error-Driven Dynamic Safety Stock (combines P90 quantile spread + lead time)
             quantile_buffer = max(0.0, (gross_p90 - gross_p50) * (ing.lead_time_days ** 0.5))
             dynamic_safety = round(max(ing.safety_stock * 0.65, quantile_buffer), 2)
 
-            # 3. ML Risk Classification (Pillar 2)
             daily_rate = max(gross_p50, 0.05)
             days_of_supply = round(ing.current_stock / daily_rate, 2)
             demand_velocity_ratio = round(gross_p50 / avg_3d_need, 3)
@@ -197,12 +202,17 @@ class ReverseBOMDomainService:
                 }
             )
             risk_class = str(risk_result["risk_class"])
+            risk_label = RISK_LABEL_ID.get(risk_class, "Perlu Belanja Normal")
             risk_confidence = float(risk_result["confidence"])
             risk_probs = dict(risk_result["probabilities"])
 
-            # 4. Net Purchase Solver & Prescriptive Decision + Overstock Salvage Optimizer
-            raw_net = (gross_p50 + dynamic_safety) - ing.current_stock
-            net_rec = round(max(0.0, raw_net), 2)
+            raw_net_daily = (gross_p50 + dynamic_safety) - ing.current_stock
+            net_rec = round(max(0.0, raw_net_daily), 2)
+
+            raw_net_horizon = (gross_horizon + dynamic_safety) - ing.current_stock
+            net_rec_horizon = round(max(0.0, raw_net_horizon), 2)
+            estimated_cost_horizon = round(net_rec_horizon * ing.cost_per_unit, 0)
+
             salvage_plan: Optional[OverstockSalvagePlanEntity] = None
 
             if risk_class == "SPOILAGE_DANGER" or (net_rec <= 0 and days_of_supply >= 2.8):
@@ -222,13 +232,13 @@ class ReverseBOMDomainService:
                     salvage_plan.strategy_summary
                     if salvage_plan is not None
                     else (
-                        f"Hentikan belanja {ing.name} (stok cukup {days_of_supply:.1f} hari, "
-                        f"umur simpan {ing.shelf_life_days} hari)."
+                        f"Jangan beli {ing.name} dulu (stok di gudang masih cukup untuk "
+                        f"{days_of_supply:.1f} hari, daya tahan bahan {ing.shelf_life_days} hari)."
                     )
                 )
                 reason = (
-                    f"Klasifikasi ML: {risk_class} (keyakinan {risk_confidence*100:.0f}%). "
-                    f"Stok saat ini ({ing.current_stock} {ing.unit}) berpotensi kedaluwarsa/dead-stock."
+                    f"Stok di dapur ({ing.current_stock} {ing.unit}) menumpuk dan berisiko turun kualitas. "
+                    f"Cukup untuk sekitar {days_of_supply:.1f} hari pemakaian."
                 )
             elif net_rec <= 0 or risk_class == "OVERSTOCK_HOLD":
                 action_status = "HOLD"
@@ -246,23 +256,22 @@ class ReverseBOMDomainService:
                 prescriptive_action = (
                     salvage_plan.strategy_summary
                     if salvage_plan is not None
-                    else f"Tahan pembelian esok hari; manfaatkan stok gudang ({ing.current_stock} {ing.unit})."
+                    else f"Tahan belanja besok; pakai sisa stok gudang ({ing.current_stock} {ing.unit})."
                 )
                 reason = (
-                    f"Klasifikasi ML: {risk_class}. Sisa stok masih mencukupi {days_of_supply:.1f} hari "
-                    f"di atas kebutuhan forecast {gross_p50} {ing.unit}."
+                    f"Sisa stok ({ing.current_stock} {ing.unit}) masih mencukupi untuk {days_of_supply:.1f} hari, "
+                    f"lebih banyak dari kebutuhan harian ({gross_p50} {ing.unit})."
                 )
             else:
                 action_status = "BELI"
                 estimated_cost = round(net_rec * ing.cost_per_unit, 0)
                 capital_saved = 0.0
                 prescriptive_action = (
-                    f"Order {net_rec} {ing.unit} ke supplier (Estimasi Rp {estimated_cost:,.0f})."
+                    f"Belanja {net_rec} {ing.unit} untuk kebutuhan besok (perkiraan Rp {estimated_cost:,.0f})."
                 )
                 reason = (
-                    f"Klasifikasi ML: {risk_class} (keyakinan {risk_confidence*100:.0f}%). "
-                    f"Stok gudang ({ing.current_stock} {ing.unit}) di bawah kebutuhan forecast ({gross_p50}) "
-                    f"+ Dynamic Safety Stock ({dynamic_safety} {ing.unit})."
+                    f"Stok tersisa ({ing.current_stock} {ing.unit}) kurang untuk menutup kebutuhan besok "
+                    f"({gross_p50} {ing.unit}) ditambah cadangan aman ({dynamic_safety} {ing.unit})."
                 )
 
             plans.append(
@@ -277,8 +286,13 @@ class ReverseBOMDomainService:
                     gross_p90_need=gross_p90,
                     dynamic_safety_stock=dynamic_safety,
                     net_recommendation=net_rec,
+                    gross_horizon_need=gross_horizon,
+                    net_recommendation_horizon=net_rec_horizon,
+                    estimated_cost_horizon=estimated_cost_horizon,
+                    horizon_days=horizon_days,
                     days_of_supply=days_of_supply,
                     risk_class=risk_class,
+                    risk_label=risk_label,
                     risk_confidence=risk_confidence,
                     risk_probabilities=risk_probs,
                     action_status=action_status,
@@ -298,10 +312,6 @@ class ReverseBOMDomainService:
         boms: List[RecipeBOMEntity],
         latest_menu_sales: Dict[str, float],
     ) -> List[OpnameSuggestionEntity]:
-        """
-        Classify ingredients into Perishable (daily physical weighing) vs Dry Stable (POS auto-deduction)
-        and pre-compute POS-based expected closing stock.
-        """
         boms_by_ing: Dict[str, List[RecipeBOMEntity]] = {}
         for bom in boms:
             boms_by_ing.setdefault(bom.ingredient_id, []).append(bom)
@@ -359,10 +369,6 @@ class ReverseBOMDomainService:
         recorded_by: str,
         entry_modes: Optional[Dict[str, str]] = None,
     ) -> List[OpnameAuditEntity]:
-        """
-        Compare physical stock opname against theoretical stock remaining (via BOM & POS sales)
-        to detect hidden kitchen shrinkage / over-portioning.
-        """
         boms_by_ing: Dict[str, List[RecipeBOMEntity]] = {}
         for bom in boms:
             boms_by_ing.setdefault(bom.ingredient_id, []).append(bom)
@@ -422,15 +428,218 @@ class ReverseBOMDomainService:
         return audits
 
     @staticmethod
+    def compute_business_trends(
+        sales_df: pd.DataFrame,
+        opnames_history: List[OpnameAuditEntity],
+        menus: List[MenuEntity],
+        ingredients: List[IngredientEntity],
+        boms: List[RecipeBOMEntity],
+        forecasts: List[MenuForecastEntity],
+        plans: List[ProcurementRecommendationEntity],
+        horizon_days: int = 7,
+    ) -> Dict[str, Any]:
+        """
+        Compute multi-horizon trends (3d, 7d, 30d) for:
+        1) Tren Menu (Menu Paling Laris vs Kurang Laku / Tidak Perlu Dibuat Dulu)
+        2) Tren Pemakaian Stok & Uang Tertahan (Daily Series)
+        3) Tren Bahan yang Tidak Perlu Beli
+        4) Tren Kebocoran Uang Dapur
+        """
+        ing_map = {i.id: i for i in ingredients}
+        fc_map = {f.menu_id: f for f in forecasts}
+
+        # 1. Menu Trends
+        menu_trends: List[Dict[str, Any]] = []
+        if not sales_df.empty:
+            unique_dates = sorted(sales_df["date"].unique())
+            recent_dates = set(unique_dates[-horizon_days:])
+            prev_slice = unique_dates[-(horizon_days * 2) : -horizon_days]
+            prev_dates = set(prev_slice) if prev_slice else recent_dates
+
+            recent_df = sales_df[sales_df["date"].isin(recent_dates)]
+            prev_df = sales_df[sales_df["date"].isin(prev_dates)]
+
+            recent_sums = recent_df.groupby("menu_id")["portions_sold"].sum().to_dict()
+            prev_sums = prev_df.groupby("menu_id")["portions_sold"].sum().to_dict()
+
+            raw_items = []
+            for m in menus:
+                sold_period = int(recent_sums.get(m.id, 0))
+                prev_period = int(prev_sums.get(m.id, sold_period))
+                growth_pct = round(((sold_period - prev_period) / max(prev_period, 1)) * 100.0, 1)
+                avg_daily = round(sold_period / max(len(recent_dates), 1), 1)
+                fc = fc_map.get(m.id)
+                proj_period = int(
+                    round(fc.predicted_portions_horizon if fc and fc.predicted_portions_horizon > 0 else avg_daily * horizon_days)
+                )
+                raw_items.append(
+                    {
+                        "menu_id": m.id,
+                        "menu_name": m.name,
+                        "category": m.category,
+                        "price": m.price,
+                        "sold_period": sold_period,
+                        "avg_daily": avg_daily,
+                        "growth_pct": growth_pct,
+                        "revenue_period_rp": round(sold_period * m.price, 0),
+                        "projected_period": proj_period,
+                    }
+                )
+
+            raw_items.sort(key=lambda x: x["sold_period"], reverse=True)
+            total_menus = len(raw_items)
+            for idx, item in enumerate(raw_items):
+                if idx < max(1, total_menus // 3) or (idx < 2 and item["sold_period"] >= 0):
+                    tier = "TOP_SELLER"
+                    status_label = "Menu Paling Laris"
+                    advice = "Menu andalan toko — pastikan bahan utamanya selalu tersedia sebelum jam ramai."
+                elif idx >= max(1, total_menus - max(1, total_menus // 3)) or item["growth_pct"] < -5.0:
+                    tier = "LOW_DEMAND"
+                    status_label = "Kurang Laku · Buat Saat Dipesan"
+                    advice = "Peminat paling rendah di periode ini — jangan stok bahan berlebih, buat sesuai pesanan saja."
+                else:
+                    tier = "STEADY"
+                    status_label = "Penjualan Stabil"
+                    advice = "Perputaran stabil — ikuti jumlah belanja normal sesuai perkiraan harian."
+
+                menu_trends.append({**item, "tier": tier, "status_label": status_label, "advice": advice})
+
+        # 2. Daily Series (Stock usage value, Overstock count, Money leakage)
+        opnames_by_date: Dict[str, List[OpnameAuditEntity]] = {}
+        for op in opnames_history:
+            opnames_by_date.setdefault(op.date, []).append(op)
+
+        boms_by_menu: Dict[str, List[RecipeBOMEntity]] = {}
+        for b in boms:
+            boms_by_menu.setdefault(b.menu_id, []).append(b)
+
+        daily_series: List[Dict[str, Any]] = []
+        if not sales_df.empty:
+            recent_dates_sorted = sorted(sales_df["date"].unique())[-horizon_days:]
+            day_names = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
+
+            for dt_str in recent_dates_sorted:
+                day_sales = sales_df[sales_df["date"] == dt_str]
+                portions_total = int(day_sales["portions_sold"].sum())
+
+                # Value of ingredients consumed on that day
+                used_rp = 0.0
+                for _, row in day_sales.iterrows():
+                    for bom in boms_by_menu.get(str(row["menu_id"]), []):
+                        ing = ing_map.get(bom.ingredient_id)
+                        if ing:
+                            used_rp += float(row["portions_sold"]) * bom.quantity_per_portion * ing.cost_per_unit
+
+                day_ops = opnames_by_date.get(dt_str, [])
+                leakage_rp = sum(o.shrinkage_loss_rp for o in day_ops)
+                overstock_cnt = 0
+                overstock_val = 0.0
+                for o in day_ops:
+                    ing = ing_map.get(o.ingredient_id)
+                    rate = max(o.theoretical_usage, 0.05)
+                    if ing and (o.actual_remaining / rate) >= 2.5:
+                        overstock_cnt += 1
+                        overstock_val += max(0.0, o.actual_remaining - (rate * 2.0)) * ing.cost_per_unit
+
+                dt_obj = date.fromisoformat(str(dt_str))
+                daily_series.append(
+                    {
+                        "date": str(dt_str),
+                        "label": f"{day_names[dt_obj.weekday()]} {dt_obj.strftime('%d/%m')}",
+                        "portions_sold": portions_total,
+                        "stock_used_rp": round(used_rp, 0),
+                        "overstock_count": overstock_cnt,
+                        "overstock_value_rp": round(overstock_val, 0),
+                        "leakage_loss_rp": round(leakage_rp, 0),
+                    }
+                )
+
+        # 3. Unnecessary Stock (Bahan Tak Perlu Beli) Trends
+        overstock_days_map: Dict[str, int] = {}
+        for op in opnames_history:
+            rate = max(op.theoretical_usage, 0.05)
+            if (op.actual_remaining / rate) >= 2.5:
+                overstock_days_map[op.ingredient_id] = overstock_days_map.get(op.ingredient_id, 0) + 1
+
+        unnecessary_stock_list: List[Dict[str, Any]] = []
+        for p in plans:
+            if p.action_status != "BELI" or overstock_days_map.get(p.ingredient_id, 0) >= 2:
+                excess = p.salvage_plan.excess_qty if p.salvage_plan else max(0.0, round(p.current_stock - p.gross_forecast_need * 2, 2))
+                tied_rp = round(excess * p.cost_per_unit, 0)
+                unnecessary_stock_list.append(
+                    {
+                        "ingredient_id": p.ingredient_id,
+                        "ingredient_name": p.ingredient_name,
+                        "unit": p.unit,
+                        "current_stock": p.current_stock,
+                        "days_of_supply": p.days_of_supply,
+                        "overstock_days_in_period": overstock_days_map.get(p.ingredient_id, 0),
+                        "tied_up_capital_rp": tied_rp,
+                        "status_text": "Jangan Beli Dulu (Rawan Basi)" if p.action_status == "STOP RESTOCK" else "Tahan Belanja (Stok Aman)",
+                        "advice": p.prescriptive_action,
+                    }
+                )
+        unnecessary_stock_list.sort(key=lambda x: x["tied_up_capital_rp"], reverse=True)
+
+        # 4. Money Leakage (Kebocoran Uang) Trends
+        culprit_map: Dict[str, Dict[str, Any]] = {}
+        total_leakage_rp = 0.0
+        anomaly_events = 0
+        for op in opnames_history:
+            if op.audit_status == "ANOMALY_LEAKAGE":
+                anomaly_events += 1
+            if op.shrinkage_loss_rp > 0:
+                total_leakage_rp += op.shrinkage_loss_rp
+                entry = culprit_map.setdefault(
+                    op.ingredient_id,
+                    {
+                        "ingredient_id": op.ingredient_id,
+                        "ingredient_name": op.ingredient_name,
+                        "unit": op.unit,
+                        "total_lost_qty": 0.0,
+                        "total_lost_rp": 0.0,
+                        "incident_days": 0,
+                    },
+                )
+                entry["total_lost_qty"] = round(entry["total_lost_qty"] + max(0.0, -op.variance_qty), 2)
+                entry["total_lost_rp"] = round(entry["total_lost_rp"] + op.shrinkage_loss_rp, 0)
+                entry["incident_days"] += 1
+
+        top_culprits = sorted(culprit_map.values(), key=lambda x: x["total_lost_rp"], reverse=True)[:5]
+        for c in top_culprits:
+            c["advice"] = (
+                f"Selisih berulang {c['incident_days']} kali — cek takaran saji staf dapur "
+                f"dan pastikan tempat penyimpanan rapat agar tidak terbuang."
+            )
+
+        return {
+            "horizon_days": horizon_days,
+            "menu_trends": menu_trends,
+            "daily_series": daily_series,
+            "unnecessary_stock_trends": unnecessary_stock_list,
+            "money_leakage_trends": {
+                "total_leakage_rp": round(total_leakage_rp, 0),
+                "avg_daily_leakage_rp": round(total_leakage_rp / max(horizon_days, 1), 0),
+                "anomaly_events_count": anomaly_events,
+                "top_culprits": top_culprits,
+            },
+        }
+
+    @staticmethod
     def compute_executive_kpis(
         plans: List[ProcurementRecommendationEntity],
         forecasts: List[MenuForecastEntity],
         menus: List[MenuEntity],
         latest_audits: List[OpnameAuditEntity],
+        horizon_days: int = 7,
     ) -> Dict[str, Any]:
         total_capital_saved = sum(p.capital_saved for p in plans)
         total_procurement_cost = sum(p.estimated_cost for p in plans if p.action_status == "BELI")
+        total_procurement_cost_horizon = sum(p.estimated_cost_horizon for p in plans)
         total_predicted_portions = int(round(sum(f.predicted_portions for f in forecasts)))
+        total_predicted_portions_horizon = int(
+            round(sum((f.predicted_portions_horizon or f.predicted_portions * horizon_days) for f in forecasts))
+        )
 
         stop_restock_count = sum(1 for p in plans if p.action_status == "STOP RESTOCK")
         hold_count = sum(1 for p in plans if p.action_status == "HOLD")
@@ -441,6 +650,14 @@ class ReverseBOMDomainService:
         price_map = {m.id: m.price for m in menus}
         projected_revenue_rp = round(
             sum(f.predicted_portions * price_map.get(f.menu_id, 0.0) for f in forecasts), 0
+        )
+        projected_revenue_horizon_rp = round(
+            sum(
+                (f.predicted_portions_horizon or f.predicted_portions * horizon_days)
+                * price_map.get(f.menu_id, 0.0)
+                for f in forecasts
+            ),
+            0,
         )
 
         anomaly_count = sum(1 for a in latest_audits if a.audit_status == "ANOMALY_LEAKAGE")
@@ -454,10 +671,14 @@ class ReverseBOMDomainService:
         )
 
         return {
+            "horizon_days": horizon_days,
             "total_capital_saved_rp": round(total_capital_saved, 0),
             "total_estimated_procurement_cost_rp": round(total_procurement_cost, 0),
+            "total_estimated_procurement_cost_horizon_rp": round(total_procurement_cost_horizon, 0),
             "projected_revenue_rp": projected_revenue_rp,
+            "projected_revenue_horizon_rp": projected_revenue_horizon_rp,
             "total_predicted_portions": total_predicted_portions,
+            "total_predicted_portions_horizon": total_predicted_portions_horizon,
             "stop_restock_count": stop_restock_count,
             "hold_count": hold_count,
             "need_restock_count": beli_count,
