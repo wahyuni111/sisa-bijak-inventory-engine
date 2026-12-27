@@ -101,21 +101,32 @@ sisa-bijak-inventory-engine/
 │   └── index.py                           # Entrypoint Serverless FastAPI untuk Vercel
 │
 ├── ml_engine/                             # [LAYER DATA SCIENCE & ML - PYTHON]
-│   ├── data_generator/
-│   │   └── culinary_simulator.py          # Generator data dummy 365 hari (coffee_bar & artisan_bakery)
-│   ├── features/
-│   │   └── feature_engineering.py         # Fitur lag, rolling, cyclical calendar, & risk pressure
-│   ├── models/
-│   │   ├── demand_forecaster.py           # Pilar 1: XGBoost + Quantile P90 + Ridge benchmark
-│   │   └── risk_classifier.py             # Pilar 2: Random Forest + Logistic Regression benchmark
-│   ├── evaluation/
-│   │   └── generate_eval_notebook.py      # Generator & eksekutor otomatis 3 Jupyter Notebook
-│   ├── notebooks/
-│   │   ├── 01_eksplorasi_data_dummy.ipynb
-│   │   ├── 02_pilar1_demand_forecasting_xgboost.ipynb
-│   │   └── 03_pilar2_risk_classification_random_forest.ipynb
-│   ├── artifacts/                         # CSV histori, evaluation_metrics.json, & *.joblib (auto-generated)
-│   └── pipeline.py                        # Orchestrator training & serialisasi model
+│   ├── README_ALUR_ML.md                  # Peta alur presentasi ML (Step 1 s/d Step 6)
+│   ├── flow_training.py                   # Alur utama training ML dari awal hingga simpan model (.joblib)
+│   ├── pipeline.py                        # Entrypoint CLI (`python -m ml_engine.pipeline`)
+│   ├── tahap_1_data/
+│   │   └── simulator_data.py              # [Step 1] Generator data dummy 365 hari (Bakery & Coffee Bar)
+│   ├── tahap_2_eda/
+│   │   └── eksplorasi_data.py             # [Step 2] EDA: cek kualitas data, pola menu, & kategori basi
+│   ├── tahap_3_preprocessing/
+│   │   └── pemrosesan_data.py             # [Step 3] Preprocessing: split waktu 80/20, OneHot, & Scaling
+│   ├── tahap_4_feature_engineering/
+│   │   └── rekayasa_fitur.py              # [Step 4] Feature Engineering: lag/rolling & rasio -> (X, y)
+│   ├── tahap_5_models/
+│   │   ├── model_utama_xgboost.py         # [Model Utama 1] XGBoost Regressor (prediksi porsi normal P50)
+│   │   ├── model_pendukung_quantile.py    # [Model Pendukung] Quantile Regressor P90 (batas atas ramai)
+│   │   ├── model_utama_random_forest.py   # [Model Utama 2] Random Forest Classifier (4 kelas risiko stok)
+│   │   ├── model_pembanding_baseline.py   # [Baseline Pembanding] Ridge Regression & Logistic Regression
+│   │   └── bundel_prediksi.py             # Bundel model produksi siap pakai untuk Backend
+│   ├── tahap_6_evaluasi_notebooks/
+│   │   ├── buat_semua_notebook.py         # Pembangkit & eksekutor otomatis 4 Notebook (.ipynb)
+│   │   └── lihat_evaluasi_metrik.py       # Ringkasan evaluasi metrik langsung via terminal (.py)
+│   ├── notebooks/                         # [KHUSUS EVALUASI METRIK & GRAFIK PER CELL]
+│   │   ├── 00_flow_utama_sisa_bijak.ipynb             # Alur lengkap Step 1 -> 5 + demo prediksi besok
+│   │   ├── 01_eda_preprocessing_dan_fitur.ipynb       # EDA, split timeline 80/20 & output fitur
+│   │   ├── 02_evaluasi_model_xgboost_dan_quantile.ipynb # Metrik & grafik XGBoost + Quantile P90 vs Ridge
+│   │   └── 03_evaluasi_model_random_forest.ipynb      # Metrik & grafik Random Forest vs Logistic Regression
+│   └── artifacts/                         # Model terlatih (.joblib), CSV histori, & ringkasan JSON
 │
 ├── backend/                               # [LAYER API & LOGIKA BISNIS - FASTAPI CLEAN ARCH]
 │   ├── core/config.py                     # Konfigurasi DB (auto MySQL XAMPP -> fallback SQLite)
@@ -264,11 +275,21 @@ Jika ingin menghubungkan secara eksplisit ke **XAMPP MySQL / phpMyAdmin**:
 
 ## 9. Jupyter Notebook Evaluasi & Verifikasi
 
-Untuk menjalankan ulang seluruh sel pada 3 Jupyter Notebook evaluasi di `ml_engine/notebooks/`:
+Seluruh perhitungan **evaluasi metrik & grafik per model** disajikan interaktif per cell dalam **4 file notebook** di `ml_engine/notebooks/`:
+1. `00_flow_utama_sisa_bijak.ipynb` — Gambaran flow lengkap Step 1 → Step 5 + demo prediksi besok
+2. `01_eda_preprocessing_dan_fitur.ipynb` — EDA, pembagian waktu 80/20, scaling, & output Feature Engineering
+3. `02_evaluasi_model_xgboost_dan_quantile.ipynb` — Evaluasi Regresi (XGBoost + Quantile P90 vs Ridge Baseline) + 3 Grafik
+4. `03_evaluasi_model_random_forest.ipynb` — Evaluasi Klasifikasi (Random Forest vs Logistic Baseline) + Confusion Matrix
 
+Untuk men-generate dan menjalankan ulang seluruh sel di keempat notebook:
 ```bash
 pip install -r requirements-notebooks.txt
-python -m ml_engine.evaluation.generate_eval_notebook
+python -m ml_engine.tahap_6_evaluasi_notebooks.buat_semua_notebook
+```
+
+Atau untuk melihat ringkasan **evaluasi metrik di terminal via Python (`.py`)**:
+```bash
+python -m ml_engine.tahap_6_evaluasi_notebooks.lihat_evaluasi_metrik
 ```
 
 Untuk melatih ulang model ML secara manual lewat CLI:

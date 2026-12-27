@@ -1,17 +1,33 @@
 """
-Feature Engineering Pipeline for SISA-BIJAK.
+==========================================================================
+TAHAP 4 — FEATURE ENGINEERING (MEMBUAT FITUR PINTAR UNTUK MODEL)
+==========================================================================
+Apa proses di file ini?
+    Mengubah data catatan harian biasa (tanggal, porsi kemarin, sisa stok)
+    menjadi ciri-ciri (fitur) yang bisa dipelajari oleh Model ML.
 
-Guarantees train-serve parity: exact same transformations are used
-during historical training, notebook evaluation, and live FastAPI inference.
+Apa hasil / outputnya?
+    1) Untuk PILAR 1 (Prediksi Porsi / Regresi) via `build_demand_features(sales_df)`:
+       - `X_reg`: 16 fitur (identitas menu + siklus waktu sin/cos + libur/cuaca/promo
+                  + 5 fitur histori masa lalu dengan `shift(1)` agar tidak menyontek masa depan)
+       - `y_reg`: target angka `portions_sold` (jumlah porsi laku per menu per hari)
+
+    2) Untuk PILAR 2 (Klasifikasi Risiko Bahan) via `build_risk_features(inventory_df)`:
+       - `X_cls`: 7 fitur kondisi stok (`days_of_supply`, `shelf_life_days`,
+                  `shelf_life_pressure`, `demand_velocity_ratio`,
+                  `stock_to_safety_ratio`, `log_unit_cost`, `menu_dependency_count`)
+       - `y_cls`: target 4 kelas risiko (`CRITICAL_STOCKOUT`, `HEALTHY_RESTOCK`,
+                  `OVERSTOCK_HOLD`, `SPOILAGE_DANGER`)
 """
 
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
 
+# Daftar fitur angka untuk Model Prediksi Penjualan (Pilar 1)
 DEMAND_NUMERIC_FEATURES: List[str] = [
     "dow_sin",
     "dow_cos",
@@ -32,6 +48,7 @@ DEMAND_NUMERIC_FEATURES: List[str] = [
 
 DEMAND_CATEGORICAL_FEATURES: List[str] = ["menu_id"]
 
+# Daftar fitur untuk Model Klasifikasi Risiko Bahan (Pilar 2)
 RISK_FEATURES: List[str] = [
     "days_of_supply",
     "shelf_life_days",
@@ -42,6 +59,7 @@ RISK_FEATURES: List[str] = [
     "menu_dependency_count",
 ]
 
+# 4 Kelas Risiko yang diprediksi oleh Random Forest
 RISK_CLASSES: List[str] = [
     "CRITICAL_STOCKOUT",
     "HEALTHY_RESTOCK",
@@ -52,21 +70,22 @@ RISK_CLASSES: List[str] = [
 
 def build_demand_features(sales_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
     """
-    Transform raw daily menu sales into supervised regression feature matrix.
-    Lags and rolling statistics are computed strictly using past days (shift(1))
-    to prevent temporal data leakage.
+    Mengubah tabel penjualan mentah menjadi pasangan fitur & target untuk Model Regresi.
+    Semua fitur lag memakai `shift(1)` (hanya melihat hari sebelum tanggal target).
+
+    Output: (X_reg, y_reg, meta)
     """
     df = sales_df.copy()
     df["date_dt"] = pd.to_datetime(df["date"])
     df = df.sort_values(["menu_id", "date_dt"]).reset_index(drop=True)
 
-    # Cyclical time encoding
+    # 1. Fitur waktu siklikal (agar Minggu -> Senin tetap dianggap berdekatan)
     df["dow_sin"] = np.sin(2 * np.pi * df["day_of_week"] / 7.0)
     df["dow_cos"] = np.cos(2 * np.pi * df["day_of_week"] / 7.0)
     df["month_sin"] = np.sin(2 * np.pi * df["month"] / 12.0)
     df["month_cos"] = np.cos(2 * np.pi * df["month"] / 12.0)
 
-    # Strictly causal lag and rolling features per menu
+    # 2. Fitur riwayat penjualan (shift(1) = строго memakai data masa lalu saja)
     grouped = df.groupby("menu_id")["portions_sold"]
     df["sales_lag_1"] = grouped.shift(1)
     df["sales_lag_7"] = grouped.shift(7)
@@ -74,7 +93,7 @@ def build_demand_features(sales_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Seri
     df["rolling_std_7d"] = grouped.transform(lambda s: s.shift(1).rolling(7, min_periods=2).std()).fillna(0.0)
     df["rolling_mean_30d"] = grouped.transform(lambda s: s.shift(1).rolling(30, min_periods=1).mean())
 
-    # Drop cold-start first 7 days per menu where lag_7 is missing
+    # Buang 7 hari awal per menu karena `sales_lag_7` belum tersedia
     clean_df = df.dropna(subset=["sales_lag_1", "sales_lag_7", "rolling_mean_7d", "rolling_mean_30d"]).copy()
     clean_df = clean_df.sort_values(["date_dt", "menu_id"]).reset_index(drop=True)
 
@@ -94,7 +113,7 @@ def build_single_demand_feature_row(
     promo_active: bool,
     recent_sales: List[float],
 ) -> pd.DataFrame:
-    """Build a single inference row matching training schema."""
+    """Membuat 1 baris fitur prediksi dengan format yang sama persis seperti data latih."""
     dt = pd.to_datetime(target_date)
     dow = int(dt.weekday())
     month = int(dt.month)
@@ -130,7 +149,11 @@ def build_single_demand_feature_row(
 
 
 def build_risk_features(inventory_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
-    """Transform daily inventory snapshots into classification feature matrix."""
+    """
+    Mengubah tabel stok bahan harian menjadi pasangan fitur & target kelas risiko.
+
+    Output: (X_cls, y_cls, meta)
+    """
     df = inventory_df.copy()
     df["date_dt"] = pd.to_datetime(df["date"])
     df = df.sort_values(["date_dt", "ingredient_id"]).reset_index(drop=True)
@@ -150,7 +173,7 @@ def build_single_risk_feature_row(
     cost_per_unit: float,
     menu_dependency_count: int,
 ) -> pd.DataFrame:
-    """Build single inference feature row for Stock Risk Classification."""
+    """Membuat 1 baris fitur kondisi stok untuk diprediksi langsung oleh Random Forest."""
     shelf_pressure = float(days_of_supply / max(shelf_life_days, 1))
     row = {
         "days_of_supply": float(days_of_supply),
@@ -162,3 +185,25 @@ def build_single_risk_feature_row(
         "menu_dependency_count": float(menu_dependency_count),
     }
     return pd.DataFrame([row])[RISK_FEATURES]
+
+
+def ringkasan_output_fitur(sales_df: pd.DataFrame, inventory_df: pd.DataFrame) -> Dict[str, object]:
+    """Menjelaskan secara singkat apa output yang dihasilkan oleh proses Feature Engineering."""
+    X_reg, y_reg, _ = build_demand_features(sales_df)
+    X_cls, y_cls, _ = build_risk_features(inventory_df)
+    return {
+        "pilar_1_regresi": {
+            "baris": int(X_reg.shape[0]),
+            "jumlah_fitur": int(X_reg.shape[1]),
+            "daftar_fitur": list(X_reg.columns),
+            "target": "portions_sold (angka porsi)",
+            "contoh_nilai_target": [float(v) for v in y_reg.head(3).tolist()],
+        },
+        "pilar_2_klasifikasi": {
+            "baris": int(X_cls.shape[0]),
+            "jumlah_fitur": int(X_cls.shape[1]),
+            "daftar_fitur": list(X_cls.columns),
+            "target": "risk_class (4 kelas status bahan)",
+            "kelas_unik": sorted(y_cls.unique().tolist()),
+        },
+    }

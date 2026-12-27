@@ -11,26 +11,26 @@ import numpy as np
 import pandas as pd
 
 from backend.domain.entities import MenuEntity, MenuForecastEntity
-from ml_engine.data_generator.culinary_simulator import (
+from ml_engine.tahap_1_data.simulator_data import (
     BUSINESS_PROFILES,
     ProfileCatalog,
     generate_synthetic_dataset,
 )
-from ml_engine.features.feature_engineering import (
+from ml_engine.tahap_4_feature_engineering.rekayasa_fitur import (
     build_single_demand_feature_row,
     build_single_risk_feature_row,
 )
-from ml_engine.models.demand_forecaster import DemandForecaster
-from ml_engine.models.risk_classifier import RiskClassifier
-from ml_engine.pipeline import load_artifacts, train_and_save_artifacts
+from ml_engine.tahap_5_models.bundel_prediksi import BundelDemandForecaster
+from ml_engine.tahap_5_models.model_utama_random_forest import ModelUtamaRandomForest
+from ml_engine.flow_training import load_artifacts, train_and_save_artifacts
 
 
 class MLBridge:
-    """Singleton-style adapter wrapping trained DemandForecaster and RiskClassifier."""
+    """Singleton-style adapter wrapping trained BundelDemandForecaster and ModelUtamaRandomForest."""
 
     def __init__(self) -> None:
-        self.forecaster: DemandForecaster | None = None
-        self.classifier: RiskClassifier | None = None
+        self.forecaster: BundelDemandForecaster | None = None
+        self.classifier: ModelUtamaRandomForest | None = None
         self.metrics: Dict[str, Any] = {}
         self.sales_df: pd.DataFrame | None = None
         self.inventory_df: pd.DataFrame | None = None

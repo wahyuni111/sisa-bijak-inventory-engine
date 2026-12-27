@@ -44,7 +44,7 @@ class SisaBijakUseCases:
             and self.ml.sales_df is not None
             and self.ml.inventory_df is not None
         ):
-            from ml_engine.data_generator.culinary_simulator import BUSINESS_PROFILES
+            from ml_engine.tahap_1_data.simulator_data import BUSINESS_PROFILES
 
             catalog = BUSINESS_PROFILES[default_profile_id]
             seed_database_from_profile(self.session, catalog, self.ml.sales_df, self.ml.inventory_df)

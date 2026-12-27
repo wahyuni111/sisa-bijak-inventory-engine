@@ -1,9 +1,16 @@
 """
-Synthetic Culinary Data Simulator for SISA-BIJAK.
+==========================================================================
+TAHAP 1 — DATA DUMMY & SIMULATOR OPERASIONAL KULINER (SISA-BIJAK)
+==========================================================================
+Apa proses di file ini?
+    Membuat data historis realistis selama 365 hari untuk 2 contoh profil usaha:
+    1) `artisan_bakery` — Artisan Bakery & Pastry — Cabang Pusat
+    2) `coffee_bar`     — Kedai Kopi & Beverage Bar — Cabang Kota
 
-Generates realistic multi-day POS sales, weather/calendar context, recipe BOMs,
-stock opname records, and labeled inventory risk snapshots so the Data Science
-pipeline can train and evaluate authentically even before onboarding a physical partner.
+Apa hasil / outputnya?
+    1) `sales_df`     -> Tabel penjualan harian per menu (porsi terjual, cuaca, libur, promo)
+    2) `inventory_df` -> Tabel kondisi stok harian per bahan baku + label 4 kelas risiko
+    3) `catalog`      -> Daftar menu, bahan baku, dan takaran resep (BOM) usaha tersebut
 """
 
 from __future__ import annotations
@@ -18,7 +25,7 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class ProfileCatalog:
-    """Definition of a culinary UMKM business profile."""
+    """Katalog menu, bahan baku, dan resep (BOM) untuk satu profil UMKM."""
 
     profile_id: str
     store_name: str
@@ -378,14 +385,7 @@ def _classify_inventory_risk_label(
     demand_velocity_ratio: float,
     stock_to_safety_ratio: float,
 ) -> str:
-    """
-    Domain-grounded labeling function for historical training snapshots.
-    Produces 4 mutually exclusive risk classes:
-    - CRITICAL_STOCKOUT
-    - SPOILAGE_DANGER
-    - OVERSTOCK_HOLD
-    - HEALTHY_RESTOCK
-    """
+    """Memberi label risiko stok untuk data latih Model 2 (4 kelas kondisi bahan)."""
     shelf_pressure = days_of_supply / max(shelf_life_days, 1)
 
     if stock_to_safety_ratio < 1.15 or days_of_supply < 1.05:
@@ -399,53 +399,20 @@ def _classify_inventory_risk_label(
     return "HEALTHY_RESTOCK"
 
 
-def generate_synthetic_dataset(
-    profile_id: str = "coffee_bar",
-    n_days: int = 365,
-    seed: int = 42,
-    end_date: date | None = None,
-) -> Tuple[pd.DataFrame, pd.DataFrame, ProfileCatalog]:
-    """
-    Generate realistic historical datasets for:
-    1) Daily Menu Sales (POS + Weather + Calendar context)
-    2) Daily Inventory Snapshots & Stock Opnames (for Risk Classification & Audit)
-    """
-    if profile_id not in BUSINESS_PROFILES:
-        raise ValueError(f"Unknown profile_id '{profile_id}'. Choose from: {list(BUSINESS_PROFILES)}")
-
-    catalog = BUSINESS_PROFILES[profile_id]
-    rng = np.random.default_rng(seed)
-
-    anchor_end = end_date or date.today()
-    start_date = anchor_end - timedelta(days=n_days - 1)
-
-    day_multipliers = {
-        0: 0.86,  # Monday
-        1: 0.91,  # Tuesday
-        2: 0.96,  # Wednesday
-        3: 1.04,  # Thursday
-        4: 1.24,  # Friday
-        5: 1.38,  # Saturday
-        6: 1.34,  # Sunday
-    }
-
-    # Pre-generate daily environment context
+def _build_environment_calendar(n_days: int, start_date: date, rng: np.random.Generator) -> pd.DataFrame:
+    """Membuat tabel kondisi kalender, cuaca hujan/suhu, dan promo harian."""
+    day_multipliers = {0: 0.86, 1: 0.91, 2: 0.96, 3: 1.04, 4: 1.24, 5: 1.38, 6: 1.34}
     env_rows = []
     for offset in range(n_days):
         current_date = start_date + timedelta(days=offset)
-        dow = current_date.weekday()  # 0=Mon, 6=Sun
+        dow = current_date.weekday()
         is_weekend = int(dow >= 5)
-        # Simulated national holidays (~4% of days)
         is_holiday = int((current_date.day in (1, 17) and current_date.month % 3 == 0) or rng.random() < 0.03)
         is_payday = int(current_date.day >= 25 or current_date.day <= 4)
 
-        # Seasonal monsoon curve across year
         season_phase = np.sin(2 * np.pi * (offset / 365.0))
         rain_prob = 0.48 + 0.20 * season_phase
-        if rng.random() < rain_prob:
-            rainfall_mm = float(np.round(rng.gamma(shape=2.0, scale=10.5), 1))
-        else:
-            rainfall_mm = 0.0
+        rainfall_mm = float(np.round(rng.gamma(shape=2.0, scale=10.5), 1)) if rng.random() < rain_prob else 0.0
         rainfall_mm = min(rainfall_mm, 65.0)
 
         temperature_c = float(np.round(28.5 - 0.08 * rainfall_mm + rng.normal(0, 1.3), 1))
@@ -455,6 +422,7 @@ def generate_synthetic_dataset(
             {
                 "date": current_date.isoformat(),
                 "day_of_week": dow,
+                "dow_multiplier": day_multipliers[dow],
                 "day_of_month": current_date.day,
                 "month": current_date.month,
                 "is_weekend": is_weekend,
@@ -465,19 +433,20 @@ def generate_synthetic_dataset(
                 "promo_active": promo_active,
             }
         )
+    return pd.DataFrame(env_rows)
 
-    env_df = pd.DataFrame(env_rows)
 
-    # 1. Generate Daily Menu Sales with temporal autocorrelation + non-linear effects
+def _simulate_sales_table(catalog: ProfileCatalog, env_df: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
+    """Membuat tabel penjualan harian per menu (dipakai untuk Tahap Feature Engineering & Model 1)."""
+    n_days = len(env_df)
     sales_records: List[dict] = []
+
     for menu in catalog.menus:
         prev_residual = 0.0
         for idx, env in env_df.iterrows():
             trend_growth = 1.0 + 0.08 * (idx / max(n_days, 1))
-            dow_mult = day_multipliers[env["day_of_week"]]
             weekend_mult = menu["weekend_lift"] if env["is_weekend"] else 1.0
-            # Blends weekend factor cleanly without double explosion
-            effective_day_mult = 0.5 * dow_mult + 0.5 * weekend_mult
+            effective_day_mult = 0.5 * env["dow_multiplier"] + 0.5 * weekend_mult
             holiday_mult = 1.26 if env["is_holiday"] else 1.0
             payday_mult = 1.11 if env["is_payday"] else 1.0
             promo_mult = 1.22 if env["promo_active"] else 1.0
@@ -497,7 +466,6 @@ def generate_synthetic_dataset(
                 * weather_mult
             )
 
-            # Autoregressive noise (lag persistence)
             noise = 0.35 * prev_residual + rng.normal(0, max(2.0, expected * 0.085))
             prev_residual = noise
             portions_sold = int(max(4, round(expected + noise)))
@@ -521,10 +489,13 @@ def generate_synthetic_dataset(
                     "promo_active": int(env["promo_active"]),
                 }
             )
+    return pd.DataFrame(sales_records)
 
-    sales_df = pd.DataFrame(sales_records)
 
-    # 2. Generate Daily Inventory & Stock Risk Snapshots (for Classification + Audit)
+def _simulate_inventory_table(
+    catalog: ProfileCatalog, sales_df: pd.DataFrame, rng: np.random.Generator
+) -> pd.DataFrame:
+    """Membuat tabel kondisi stok bahan harian + label kelas risiko (untuk Model 2)."""
     bom_df = pd.DataFrame(catalog.recipe_boms)
     merged_usage = sales_df.merge(bom_df, on="menu_id", how="inner")
     merged_usage["theoretical_qty"] = merged_usage["portions_sold"] * merged_usage["quantity_per_portion"]
@@ -547,23 +518,16 @@ def generate_synthetic_dataset(
             ing_group["theoretical_qty"].shift(-1).rolling(3, min_periods=1).mean().fillna(ing_group["rolling_7d_use"])
         )
 
-        # Simulate realistic inventory stock cycles (normal restocks, understocks, and occasional overbuying)
         sim_stock = float(ing["safety_stock"] * 2.5)
-        for idx, row in ing_group.iterrows():
+        for _, row in ing_group.iterrows():
             theoretical_use = float(row["theoretical_qty"])
             rolling_use = float(max(row["rolling_7d_use"], 0.1))
 
-            # Occasional kitchen shrinkage or over-portioning (-3% to -14% on ~7% of days)
             is_shrinkage_anomaly = rng.random() < 0.06
-            if is_shrinkage_anomaly:
-                variance_pct = float(-rng.uniform(0.10, 0.24))
-            else:
-                variance_pct = float(rng.normal(0.0, 0.025))
-
+            variance_pct = float(-rng.uniform(0.10, 0.24)) if is_shrinkage_anomaly else float(rng.normal(0.0, 0.025))
             actual_consumed = max(0.05, theoretical_use * (1.0 - variance_pct))
             opening_stock = sim_stock
 
-            # Restock decision in historical log (includes imperfect human overbuying & late buying)
             restock_qty = 0.0
             if opening_stock < ing["safety_stock"] * 1.4 or rng.random() < 0.28:
                 human_bias = rng.choice([0.65, 1.0, 1.0, 1.25, 2.4], p=[0.15, 0.40, 0.20, 0.15, 0.10])
@@ -613,6 +577,35 @@ def generate_synthetic_dataset(
                     "risk_class": risk_class,
                 }
             )
+    return pd.DataFrame(inventory_records)
 
-    inventory_df = pd.DataFrame(inventory_records)
+
+def generate_synthetic_dataset(
+    profile_id: str = "coffee_bar",
+    n_days: int = 365,
+    seed: int = 42,
+    end_date: date | None = None,
+) -> Tuple[pd.DataFrame, pd.DataFrame, ProfileCatalog]:
+    """Menghasilkan dataset historis 365 hari (`sales_df`, `inventory_df`, `catalog`)."""
+    if profile_id not in BUSINESS_PROFILES:
+        raise ValueError(f"Profil '{profile_id}' tidak dikenal. Pilih dari: {list(BUSINESS_PROFILES)}")
+
+    catalog = BUSINESS_PROFILES[profile_id]
+    rng = np.random.default_rng(seed)
+
+    anchor_end = end_date or date.today()
+    start_date = anchor_end - timedelta(days=n_days - 1)
+
+    env_df = _build_environment_calendar(n_days=n_days, start_date=start_date, rng=rng)
+    sales_df = _simulate_sales_table(catalog=catalog, env_df=env_df, rng=rng)
+    inventory_df = _simulate_inventory_table(catalog=catalog, sales_df=sales_df, rng=rng)
     return sales_df, inventory_df, catalog
+
+
+def muat_data_dummy(
+    profile_id: str = "artisan_bakery",
+    n_days: int = 365,
+    seed: int = 42,
+) -> Tuple[pd.DataFrame, pd.DataFrame, ProfileCatalog]:
+    """Nama alias ramah Bahasa Indonesia untuk memuat data awal usaha."""
+    return generate_synthetic_dataset(profile_id=profile_id, n_days=n_days, seed=seed)

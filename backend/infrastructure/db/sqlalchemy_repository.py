@@ -37,7 +37,7 @@ from backend.infrastructure.db.models import (
     StoreModel,
     UserModel,
 )
-from ml_engine.data_generator.culinary_simulator import ProfileCatalog
+from ml_engine.tahap_1_data.simulator_data import ProfileCatalog
 
 
 class SQLAlchemyStoreRepository(IStoreRepository):

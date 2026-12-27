@@ -6,7 +6,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "excludeFiles": "{frontend/**,ml_engine/notebooks/**,ml_engine/evaluation/**,database/**,supabase/**,*.md}"
+      "excludeFiles": "{frontend/**,ml_engine/notebooks/**,ml_engine/tahap_6_evaluasi_notebooks/**,database/**,supabase/**,*.md}"
     }
   },
   "rewrites": [
