@@ -1,0 +1,337 @@
+{
+  "generated_at": "2026-12-27T10:26:44.107365+00:00",
+  "profile_id": "ayam_geprek",
+  "store_name": "Simulasi UMKM: Warung Ayam Geprek Nusantara",
+  "dataset_stats": {
+    "days": 365,
+    "sales_records": 1825,
+    "inventory_records": 2920,
+    "menus_count": 5,
+    "ingredients_count": 8
+  },
+  "demand_forecasting": {
+    "task": "Demand Forecasting (Regression)",
+    "train_rows": 1430,
+    "test_rows": 360,
+    "cutoff_date": "2026-10-17",
+    "cv_5fold": {
+      "xgb_mean_mae": 6.133,
+      "xgb_std_mae": 1.079,
+      "xgb_mean_rmse": 9.512,
+      "ridge_mean_mae": 7.626
+    },
+    "models": [
+      {
+        "model_name": "XGBoost Regressor",
+        "mae": 5.183,
+        "rmse": 7.409,
+        "mape_pct": 7.66,
+        "wape_pct": 7.67,
+        "r2": 0.9679
+      },
+      {
+        "model_name": "Ridge Regression (Baseline)",
+        "mae": 6.46,
+        "rmse": 9.283,
+        "mape_pct": 10.2,
+        "wape_pct": 9.56,
+        "r2": 0.9497
+      }
+    ],
+    "feature_importance": [
+      {
+        "feature": "rolling_mean_7d",
+        "importance": 0.3015
+      },
+      {
+        "feature": "menu_id_menu-esteh-jumbo",
+        "importance": 0.2796
+      },
+      {
+        "feature": "sales_lag_1",
+        "importance": 0.0941
+      },
+      {
+        "feature": "rolling_mean_30d",
+        "importance": 0.0939
+      },
+      {
+        "feature": "menu_id_menu-geprek-ori",
+        "importance": 0.0513
+      },
+      {
+        "feature": "dow_sin",
+        "importance": 0.0494
+      },
+      {
+        "feature": "promo_active",
+        "importance": 0.0186
+      },
+      {
+        "feature": "menu_id_menu-bakar-madu",
+        "importance": 0.0183
+      },
+      {
+        "feature": "sales_lag_7",
+        "importance": 0.0183
+      },
+      {
+        "feature": "rainfall_mm",
+        "importance": 0.017
+      }
+    ],
+    "menu_error_std": {
+      "menu-bakar-madu": 4.445,
+      "menu-esteh-jumbo": 11.772,
+      "menu-geprek-keju": 3.333,
+      "menu-geprek-ori": 7.137,
+      "menu-kulit-crispy": 3.259
+    },
+    "holdout_daily_comparison": [
+      {
+        "date": "2026-12-07",
+        "actual": 332,
+        "predicted": 318,
+        "predicted_p90": 371
+      },
+      {
+        "date": "2026-12-08",
+        "actual": 305,
+        "predicted": 273,
+        "predicted_p90": 359
+      },
+      {
+        "date": "2026-12-09",
+        "actual": 292,
+        "predicted": 274,
+        "predicted_p90": 343
+      },
+      {
+        "date": "2026-12-10",
+        "actual": 303,
+        "predicted": 288,
+        "predicted_p90": 349
+      },
+      {
+        "date": "2026-12-11",
+        "actual": 383,
+        "predicted": 367,
+        "predicted_p90": 437
+      },
+      {
+        "date": "2026-12-12",
+        "actual": 395,
+        "predicted": 388,
+        "predicted_p90": 433
+      },
+      {
+        "date": "2026-12-13",
+        "actual": 372,
+        "predicted": 371,
+        "predicted_p90": 415
+      },
+      {
+        "date": "2026-12-14",
+        "actual": 289,
+        "predicted": 257,
+        "predicted_p90": 316
+      },
+      {
+        "date": "2026-12-15",
+        "actual": 347,
+        "predicted": 338,
+        "predicted_p90": 365
+      },
+      {
+        "date": "2026-12-16",
+        "actual": 298,
+        "predicted": 266,
+        "predicted_p90": 325
+      },
+      {
+        "date": "2026-12-17",
+        "actual": 357,
+        "predicted": 336,
+        "predicted_p90": 387
+      },
+      {
+        "date": "2026-12-18",
+        "actual": 337,
+        "predicted": 321,
+        "predicted_p90": 389
+      },
+      {
+        "date": "2026-12-19",
+        "actual": 395,
+        "predicted": 377,
+        "predicted_p90": 422
+      },
+      {
+        "date": "2026-12-20",
+        "actual": 386,
+        "predicted": 370,
+        "predicted_p90": 411
+      },
+      {
+        "date": "2026-12-21",
+        "actual": 257,
+        "predicted": 247,
+        "predicted_p90": 309
+      },
+      {
+        "date": "2026-12-22",
+        "actual": 306,
+        "predicted": 274,
+        "predicted_p90": 336
+      },
+      {
+        "date": "2026-12-23",
+        "actual": 355,
+        "predicted": 358,
+        "predicted_p90": 387
+      },
+      {
+        "date": "2026-12-24",
+        "actual": 322,
+        "predicted": 289,
+        "predicted_p90": 347
+      },
+      {
+        "date": "2026-12-25",
+        "actual": 369,
+        "predicted": 340,
+        "predicted_p90": 367
+      },
+      {
+        "date": "2026-12-26",
+        "actual": 454,
+        "predicted": 412,
+        "predicted_p90": 457
+      },
+      {
+        "date": "2026-12-27",
+        "actual": 420,
+        "predicted": 397,
+        "predicted_p90": 474
+      }
+    ]
+  },
+  "risk_classification": {
+    "task": "Stock Risk & Spoilage Classification (Multi-Class)",
+    "train_rows": 2336,
+    "test_rows": 584,
+    "cutoff_date": "2026-10-16",
+    "class_distribution": {
+      "CRITICAL_STOCKOUT": 1409,
+      "HEALTHY_RESTOCK": 953,
+      "OVERSTOCK_HOLD": 341,
+      "SPOILAGE_DANGER": 217
+    },
+    "models": [
+      {
+        "model_name": "Random Forest Classifier",
+        "accuracy": 0.9675,
+        "macro_f1": 0.9595,
+        "weighted_f1": 0.9675,
+        "macro_precision": 0.9518,
+        "macro_recall": 0.9679
+      },
+      {
+        "model_name": "Logistic Regression (Baseline)",
+        "accuracy": 0.9538,
+        "macro_f1": 0.9424,
+        "weighted_f1": 0.954,
+        "macro_precision": 0.9323,
+        "macro_recall": 0.955
+      }
+    ],
+    "labels": [
+      "CRITICAL_STOCKOUT",
+      "HEALTHY_RESTOCK",
+      "OVERSTOCK_HOLD",
+      "SPOILAGE_DANGER"
+    ],
+    "confusion_matrix": [
+      [
+        276,
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        176,
+        5,
+        1
+      ],
+      [
+        0,
+        0,
+        75,
+        2
+      ],
+      [
+        0,
+        0,
+        1,
+        38
+      ]
+    ],
+    "per_class_report": {
+      "CRITICAL_STOCKOUT": {
+        "precision": 0.9822,
+        "recall": 0.9822,
+        "f1_score": 0.9822,
+        "support": 281
+      },
+      "HEALTHY_RESTOCK": {
+        "precision": 0.9724,
+        "recall": 0.9412,
+        "f1_score": 0.9565,
+        "support": 187
+      },
+      "OVERSTOCK_HOLD": {
+        "precision": 0.9259,
+        "recall": 0.974,
+        "f1_score": 0.9494,
+        "support": 77
+      },
+      "SPOILAGE_DANGER": {
+        "precision": 0.9268,
+        "recall": 0.9744,
+        "f1_score": 0.95,
+        "support": 39
+      }
+    },
+    "feature_importance": [
+      {
+        "feature": "days_of_supply",
+        "importance": 0.3934
+      },
+      {
+        "feature": "shelf_life_pressure",
+        "importance": 0.2609
+      },
+      {
+        "feature": "stock_to_safety_ratio",
+        "importance": 0.1954
+      },
+      {
+        "feature": "shelf_life_days",
+        "importance": 0.092
+      },
+      {
+        "feature": "log_unit_cost",
+        "importance": 0.0325
+      },
+      {
+        "feature": "demand_velocity_ratio",
+        "importance": 0.0156
+      },
+      {
+        "feature": "menu_dependency_count",
+        "importance": 0.0103
+      }
+    ]
+  }
+}

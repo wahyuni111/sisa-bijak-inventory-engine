@@ -1,147 +1,114 @@
-# 🌾 SISA-BIJAK
-> **Platform Audit Sisa Pangan dan Rekomendasi Pengadaan Bahan Baku Berbasis Analitik Prediktif pada UMKM Kuliner**
+# SISA-BIJAK
 
-![Theme](https://img.shields.io/badge/Theme-Refined%20Culinary%20Gold-D4AF37)
-![Architecture](https://img.shields.io/badge/Architecture-Clean%20OOP%20%26%20Domain%20Driven-0F172A)
-![Stack](https://img.shields.io/badge/Tech%20Stack-React%2018%20%7C%20TypeScript%20%7C%20TailwindCSS%20%7C%20Supabase-blue)
+**Platform Audit Sisa Pangan & Rekomendasi Pengadaan Bahan Baku Berbasis Sains Data untuk UMKM Kuliner**
 
 ---
 
-## 📌 1. Latar Belakang & Konteks Pilot
-**SISA-BIJAK** dirancang khusus untuk mengatasi dilema klasik UMKM kuliner di Indonesia:
-- **Capital Lockup & Bahan Busuk (*Perishables*)**: Pengadaan bahan basah (ayam potong, cabai rawit, bumbu) sering kali dilakukan secara intuitif ("kira-kira"), mengakibatkan kelebihan stok (*overstock*) yang berakhir menjadi sampah pangan (*food waste*).
-- **Reverse-BOM Gap**: Ketiadaan kalkulasi otomatis dari proyeksi menu porsi matang ke gramasi bahan mentah fisik.
-- **Kasus Uji Nyata**: *Ayam Geprek Sambal Korek Barokah - Cabang Purwokerto (Depan Kampus Unsoed)*, dengan dinamika cuaca lereng Gunung Slamet dan lonjakan konsumsi akhir pekan (*weekend surge*).
+## 1. Arsitektur Clean Code (3 Lapis Terpisah)
 
----
-
-## 🏛️ 2. Clean Architecture & Object-Oriented Design (OOP)
-
-Sistem dibangun dengan pemisahan tanggung jawab yang ketat (*Separation of Concerns*):
-
-```
+```text
 e:\SISA BIJAK\
-├── src/
-│   ├── domain/
-│   │   ├── entities/                  # Domain Entities & Invariant Validation
-│   │   │   ├── Ingredient.ts          # Bahan Baku, unit, safety stock, cost
-│   │   │   ├── Menu.ts                # Produk jadi restoran, baseline demand
-│   │   │   ├── RecipeBOM.ts           # Gramasi bahan per 1 porsi piring
-│   │   │   ├── StockOpname.ts         # Audit fisik closing shift dapur
-│   │   │   ├── ProcurementPlan.ts     # Status Rekomendasi BELI vs STOP RESTOCK
-│   │   │   ├── Store.ts               # Outlet / Cabang usaha
-│   │   │   └── User.ts                # Pengguna peran OWNER vs STAFF
-│   │   └── repositories/
-│   │       └── IRepositories.ts       # Interface-based Repository Pattern
-│   │
-│   ├── services/
-│   │   ├── ForecastingService.ts      # Machine Learning Predictor (XGBoost logic wrapper)
-│   │   ├── InventoryEngine.ts         # Reverse-BOM Calculator & Net Requirement Solver
-│   │   └── AuthService.ts             # Role-based access & switch presets
-│   │
-│   ├── data/
-│   │   ├── seedData.ts                # Data riil Purwokerto (Ayam Geprek Barokah)
-│   │   ├── MockRepository.ts          # InMemory UnitOfWork Driver (Zero config)
-│   │   └── SupabaseRepository.ts      # Supabase Client Driver
-│   │
-│   ├── components/
-│   │   ├── layout/Header.tsx          # Sticky bar, Active Store chip, Role Switcher
-│   │   ├── dashboard/KPICards.tsx     # 4 Executive KPI cards (Modal, Waste %, etc.)
-│   │   ├── dashboard/ForecastChart.tsx # Recharts actual sales vs AI forecast
-│   │   ├── dashboard/SimulationControls.tsx # What-if analysis (Curah Hujan & Weekend)
-│   │   ├── dashboard/ProcurementTable.tsx # Tabel pengadaan cerdas & Ekspor WA/PDF
-│   │   ├── kitchen/FastStockOpname.tsx # Formulir closing shift dapur (< 3 menit)
-│   │   └── modal/                     # Modal BOM Resep & Integrasi Supabase
-│   │
-│   ├── App.tsx                        # Root Component
-│   ├── main.tsx
-│   └── index.css                      # Refined Culinary Gold styling
+├── ml_engine/                             # [LAYER DATA SCIENCE & ML - PYTHON]
+│   ├── data_generator/
+│   │   └── culinary_simulator.py          # Generator data dummy realistis 365 hari (3 profil UMKM)
+│   ├── features/
+│   │   └── feature_engineering.py         # Transformasi fitur lag, rolling, cyclical, & risk features
+│   ├── models/
+│   │   ├── demand_forecaster.py           # Pilar 1: XGBoost + Quantile P90 + Ridge benchmark
+│   │   └── risk_classifier.py             # Pilar 2: Random Forest + Logistic Regression benchmark
+│   ├── evaluation/
+│   │   └── generate_eval_notebook.py      # Pembangkit & eksekutor Jupyter Notebook (.ipynb)
+│   ├── notebooks/
+│   │   └── evaluasi_model_sisa_bijak.ipynb # Notebook evaluasi metrik lengkap (cell outputs tersimpan)
+│   ├── artifacts/                         # Model terlatih (.joblib), CSV histori, & evaluation_metrics.json
+│   └── pipeline.py                        # Orchestrator training & evaluasi
 │
-├── supabase/
-│   └── schema.sql                     # PostgreSQL DDL 7 Tabel & Seed SQL
-├── PRD.md                             # Product Requirements Document resmi
-└── package.json
+├── backend/                               # [LAYER API & LOGIKA BISNIS - FASTAPI CLEAN ARCH]
+│   ├── core/config.py                     # Pengaturan XAMPP MySQL + fallback SQLite lokal
+│   ├── domain/
+│   │   ├── entities.py                    # Pure domain dataclasses
+│   │   ├── repositories.py                # Abstract repository interfaces
+│   │   └── services.py                    # Reverse-BOM, Dynamic Safety Stock, & Audit Selisih Dapur
+│   ├── application/use_cases.py           # Orkestrasi use cases aplikasi
+│   ├── infrastructure/
+│   │   ├── db/                            # SQLAlchemy ORM models, session manager, & dummy seeder
+│   │   └── ml/ml_bridge.py                # Adapter pemanggil ml_engine
+│   ├── api/                               # FastAPI routes, Pydantic schemas, & main entrypoint
+│   └── .env.example                       # Contoh konfigurasi untuk XAMPP MySQL
+│
+├── database/
+│   └── xampp_mysql.sql                    # Skema DDL MySQL/MariaDB siap import di phpMyAdmin XAMPP
+│
+└── frontend/                              # [LAYER UI - REACT + TYPESCRIPT + TAILWIND]
+    └── src/                               # Murni UI + API Client (tanpa logika ML palsu di client)
 ```
 
 ---
 
-## 🧮 3. Algoritma Prediktif & Logika Reverse-BOM
+## 2. Dua Pilar Ilmu Sains Data & Mesin Reverse-BOM
 
-### A. Model Prediksi Permintaan (XGBoost Regressor)
-Memproyeksikan porsi menu esok hari ($D+1$) dengan *feature engineering*:
-$$\text{Proyeksi Porsi}_m = \text{BaseDemand}_m \times \text{Factor}(\text{DayOfWeek}) \times \text{Factor}(\text{Weekend}) \times \text{Factor}(\text{Holiday}) \times \text{Factor}(\text{Rainfall\_mm})$$
-- **Hujan Lebat di Purwokerto ($>25\text{ mm}$)**: Pesanan pesan-antar makanan pedas hangat meningkat ($+12\%$), sedangkan konsumsi minuman es menurun ($-18\%$).
-- **Weekend / Hari Libur**: Lonjakan konsumsi paket keluarga hingga $+35\%\text{ s/d }+50\%$.
+1. **Pilar 1 — Demand Forecasting (Supervised Regression)**
+   - **Model Utama**: `XGBoost Regressor` + `GradientBoostingRegressor (Quantile P90)` untuk estimasi batas atas kebutuhan.
+   - **Benchmark**: `Ridge Regression`.
+   - **Fitur**: Encoding siklikal hari & bulan (`sin`/`cos`), akhir pekan, hari libur, tanggal gajian, curah hujan, suhu, status promo, serta fitur time-series causal (`sales_lag_1`, `sales_lag_7`, `rolling_mean_7d`, `rolling_std_7d`, `rolling_mean_30d`).
+   - **Metrik Evaluasi**: 5-Fold `TimeSeriesSplit`, `MAE`, `RMSE`, `MAPE (%)`, `WAPE (%)`, `R²`, dan *Feature Importance*.
 
-### B. Mesin Reverse-BOM & Belanja Bersih (Net Requirement Engine)
-1. **Kebutuhan Kotor (*Gross Need*)**:
-   $$\text{Gross}_i = \sum_{m} (\text{Predicted Portions}_m \times \text{Gramasi Resep}_{m, i})$$
-2. **Kebutuhan Belanja Bersih (*Net Recommendation*)**:
-   $$\text{Net}_i = (\text{Gross}_i + \text{Safety Stock}_i) - \text{Stok Fisik Gudang}_i$$
-3. **Status Alert**:
-   - Jika $\text{Net}_i > 0 \rightarrow$ **`REKOMENDASI BELI`** (dengan kalkulasi estimasi anggaran belanja).
-   - Jika $\text{Net}_i \le 0 \rightarrow$ **`STOP RESTOCK / JANGAN BELI`** (dengan kalkulasi estimasi modal kerja yang berhasil dihemat dan durasi ketahanan sisa stok).
+2. **Pilar 2 — Stock Risk & Spoilage Classification (Multi-Class Classification)**
+   - **Kelas Target**: `CRITICAL_STOCKOUT`, `HEALTHY_RESTOCK`, `OVERSTOCK_HOLD`, `SPOILAGE_DANGER`.
+   - **Model Utama**: `Random Forest Classifier` (`class_weight="balanced"`).
+   - **Benchmark**: `Logistic Regression`.
+   - **Metrik Evaluasi**: `Accuracy`, `Macro F1`, `Weighted F1`, `Macro Precision`, `Macro Recall`, `Confusion Matrix`, dan *Feature Importance*.
 
----
-
-## 🧪 4. Studi Kasus & Edge Cases pada Data Uji
-
-1. **Daging Ayam Karkas (Stok Rendah, Kebutuhan Tinggi)**:
-   - Sisa gudang: 5.5 Kg
-   - Kebutuhan esok + buffer: 14.0 Kg
-   - **Keputusan**: `REKOMENDASI BELI` $\rightarrow$ **+8.5 Kg** (Prioritas belanja).
-2. **Keju Mozarella (Dead-Stock Berlebih)**:
-   - Sisa gudang: 4.8 Kg (Pembelian berlebih shift sebelumnya).
-   - Kebutuhan esok: 0.7 Kg
-   - **Keputusan**: `STOP RESTOCK / JANGAN BELI` (Badge menyala Crimson/Gold. Stok aman mencukupi hingga 6–7 hari ke depan, menghemat modal Rp 400.000+).
+3. **Mesin Reverse-BOM & Audit Sisa Pangan (Domain Service)**
+   - Menghitung kebutuhan bahan mentah dari prediksi menu, *Dynamic Safety Stock* dari selisih P90-P50, keputusan aksi (`BELI`, `HOLD`, `STOP RESTOCK`), serta audit selisih stok fisik opname terhadap pemakaian teoritis BOM (`NORMAL`, `WARNING_DRIFT`, `ANOMALY_LEAKAGE`).
 
 ---
 
-## 🚀 5. Cara Menjalankan Aplikasi Secara Lokal
+## 3. Evaluasi Metrik via Jupyter Notebook (`.ipynb`)
 
-### Prasyarat
-- Node.js (v18 ke atas atau v24)
-- npm
+Buka file notebook berikut untuk melihat evaluasi metrik, tabel perbandingan benchmark, Confusion Matrix, dan grafik per cell:
+- `ml_engine/notebooks/evaluasi_model_sisa_bijak.ipynb`
 
-### Langkah Eksekusi:
-```bash
-# 1. Masuk ke direktori proyek
+Untuk men-generate dan menjalankan ulang seluruh sel notebook:
+```powershell
+python -m ml_engine.evaluation.generate_eval_notebook
+```
+
+---
+
+## 4. Menghubungkan ke Database XAMPP (MySQL / phpMyAdmin)
+
+Aplikasi secara otomatis menghasilkan **data dummy 365 hari** (stok bahan, menu, BOM resep, histori penjualan, dan histori audit opname) agar langsung siap diuji meski belum memiliki mitra.
+
+1. Nyalakan **Apache** dan **MySQL** pada **XAMPP Control Panel**.
+2. Opsional: import `database/xampp_mysql.sql` lewat `http://localhost/phpmyadmin` (atau biarkan backend membuat database `sisa_bijak` secara otomatis).
+3. Salin `backend/.env.example` menjadi `backend/.env` dan pastikan berisi:
+   ```env
+   DB_BACKEND=mysql
+   MYSQL_HOST=127.0.0.1
+   MYSQL_PORT=3306
+   MYSQL_USER=root
+   MYSQL_PASSWORD=
+   MYSQL_DATABASE=sisa_bijak
+   ```
+   *(Jika `DB_BACKEND=auto` dan XAMPP MySQL belum menyala, backend otomatis memakai SQLite lokal di `backend/data/sisa_bijak.db`.)*
+
+---
+
+## 5. Cara Menjalankan Lengkap di Terminal
+
+Buka **2 terminal** dari folder `e:\SISA BIJAK`:
+
+### Terminal 1 — Jalankan Backend API (FastAPI)
+```powershell
 cd "e:\SISA BIJAK"
+uvicorn backend.api.main:app --reload --port 8000
+```
+API docs otomatis tersedia di `http://localhost:8000/docs`.
 
-# 2. Jalankan development server
+### Terminal 2 — Jalankan Frontend (React + Vite)
+```powershell
+cd "e:\SISA BIJAK\frontend"
 npm run dev
 ```
-
-Buka browser Anda di `http://localhost:3000`. Aplikasi akan langsung aktif dalam mode **Mock In-Memory Repository** dengan data realistik Purwokerto siap pakai tanpa konfigurasi awal.
-
----
-
-## 🗄️ 6. Menghubungkan ke Supabase (Opsional)
-
-Jika Anda ingin menyimpan data secara persisten ke cloud Supabase:
-
-1. Buat project baru di [supabase.com](https://supabase.com).
-2. Masuk ke menu **SQL Editor** di dashboard Supabase.
-3. Buka file `supabase/schema.sql` pada proyek ini, salin seluruh kodenya, dan jalankan (*Run*) di Supabase SQL Editor.
-4. Buat file `.env.local` di root proyek:
-   ```env
-   VITE_SUPABASE_URL=https://your-project.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-anon-public-key
-   ```
-5. Restart aplikasi (`npm run dev`), dan status database pada header akan otomatis beralih menjadi **`Supabase Live`**.
-
----
-
-## 👥 7. Panduan Peran Pengguna (Role Switcher)
-
-Anda dapat menguji kedua perspektif peran secara instan menggunakan tombol **Switch Role** pada header:
-- **Owner / Manager (`owner@sisabijak.com`)**:
-  - Melihat 4 Kartu KPI Eksekutif (Estimasi Penghematan Modal, Proyeksi Porsi, Jumlah Stop Restock, Indeks Food Waste).
-  - Melakukan simulasi skenario cuaca & hari libur (*What-If Analysis*).
-  - Melihat grafik Recharts tren permintaan 7 hari.
-  - Memfilter tabel rekomendasi belanja dan mengekspor daftar belanja langsung ke format **WhatsApp** atau cetak **PDF**.
-  - Mengubah gramasi resep BOM per menu.
-- **Kitchen Staff (`staff@sisabijak.com`)**:
-  - Tampilan formulir cepat audit fisik penutupan shift (*Closing Stock Opname*).
-  - Desain tombol stepper numerik cepat ($-1$, $-0.5$, $+0.5$, $+1$) yang dirancang tuntas dalam **waktu kurang dari 3 menit**.
-  - Sekali klik simpan, kalkulasi belanja esok hari langsung terbarui secara reaktif di dashboard Owner.
+Buka browser di **`http://localhost:3000`**.
